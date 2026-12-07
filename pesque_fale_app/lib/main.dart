@@ -90,6 +90,7 @@ import 'features/ponto_detalhe/data/avaliacoes_api_client.dart';
 import 'features/ponto_detalhe/data/avaliacoes_repository.dart';
 import 'features/ponto_detalhe/data/avaliacoes_repository_http.dart';
 import 'features/ponto_detalhe/data/avaliacoes_repository_mock.dart';
+import 'features/nova_publicacao/data/sugestao_ponto_service.dart';
 import 'features/nova_publicacao/presentation/nova_publicacao_page.dart';
 import 'features/nova_publicacao/providers/nova_publicacao_provider.dart';
 import 'features/novo_evento/presentation/novo_evento_page.dart';
@@ -228,6 +229,7 @@ void main() {
       : ClimaRepositoryHttp(apiClient: ClimaApiClient());
 
   final publicacoesStore = PublicacoesStore();
+  final localizacaoService = LocalizacaoServiceGeolocator();
 
   runApp(
     MultiProvider(
@@ -284,7 +286,13 @@ void main() {
         ChangeNotifierProvider<ClimaProvider>(
           create: (_) => ClimaProvider(
             repository: climaRepository,
-            localizacao: LocalizacaoServiceGeolocator(),
+            localizacao: localizacaoService,
+          ),
+        ),
+        Provider<SugestaoPontoService>(
+          create: (_) => SugestaoPontoService(
+            localizacao: localizacaoService,
+            pontosRepository: pontosRepository,
           ),
         ),
         Provider<AvaliacoesRepository>.value(value: avaliacoesRepository),
@@ -422,7 +430,8 @@ class PesqueFaleApp extends StatelessWidget {
                 uploadRepository: ctx.read<UploadPublicacaoImagemRepository>(),
                 feedProvider: ctx.read<FeedProvider>(),
                 authProvider: ctx.read<AuthProvider>(),
-              ),
+                sugestaoPontoService: ctx.read<SugestaoPontoService>(),
+              )..carregarSugestao(),
               child: const NovaPublicacaoPage(),
             ),
         '/chat': (_) => const InboxPage(),

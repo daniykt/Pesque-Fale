@@ -1,145 +1,14 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pesque_fale_app/core/data/paged_result.dart';
-import 'package:pesque_fale_app/features/auth/data/auth_repository.dart';
-import 'package:pesque_fale_app/features/auth/domain/auth_result.dart';
-import 'package:pesque_fale_app/features/auth/domain/usuario.dart';
 import 'package:pesque_fale_app/features/auth/providers/auth_provider.dart';
-import 'package:pesque_fale_app/features/feed/data/curtidas_repository.dart';
-import 'package:pesque_fale_app/features/feed/data/eventos_repository.dart';
-import 'package:pesque_fale_app/features/feed/data/publicacoes_repository.dart';
-import 'package:pesque_fale_app/features/feed/data/upload_publicacao_imagem_repository.dart';
-import 'package:pesque_fale_app/features/feed/domain/dados_evento.dart';
-import 'package:pesque_fale_app/features/feed/domain/evento.dart';
 import 'package:pesque_fale_app/features/feed/domain/publicacao.dart';
 import 'package:pesque_fale_app/features/feed/providers/feed_provider.dart';
 import 'package:pesque_fale_app/features/feed/providers/publicacoes_store.dart';
-import 'package:pesque_fale_app/features/nova_publicacao/providers/nova_publicacao_provider.dart';
-import 'package:pesque_fale_app/features/pesquisa/data/pontos_repository.dart';
-import 'package:pesque_fale_app/features/pesquisa/domain/filtros_locais.dart';
 import 'package:pesque_fale_app/features/pesquisa/domain/ponto.dart';
-import 'package:pesque_fale_app/features/pesquisa/domain/tipo_ponto.dart';
 
-import '../../chat/support/fake_realtime_manager.dart';
-
-const _usuario = Usuario(
-  id: 'ana',
-  nome: 'Ana Pescadora',
-  email: 'ana@teste.com',
-  username: 'ana_pesca',
-  fotoPerfil: 'https://res.cloudinary.com/demo/image/upload/ana.jpg',
-  onboardingConcluido: true,
-);
-
-class _FakeAuthRepository implements AuthRepository {
-  @override
-  Future<AuthResult> cadastrar({
-    required String nome,
-    required String email,
-    required String senha,
-    required String confirmarSenha,
-  }) => throw UnimplementedError();
-
-  @override
-  Future<AuthResult> login({
-    required String email,
-    required String senha,
-  }) async => const AuthResult(accessToken: 'token', usuario: _usuario);
-
-  @override
-  Future<void> logout() async {}
-}
-
-class _FakePublicacoesRepository implements PublicacoesRepository {
-  _FakePublicacoesRepository({required this.resposta});
-
-  final Publicacao resposta;
-
-  @override
-  Future<Publicacao> criar({
-    String? descricao,
-    String? imagemUrl,
-    String? localTexto,
-    double? avaliacaoNota,
-    String? pontoId,
-    List<String> tags = const [],
-  }) async => resposta;
-
-  @override
-  Future<PagedResult<Publicacao>> listar({
-    int pagina = 1,
-    int porPagina = 20,
-    bool seguindo = false,
-  }) async => const PagedResult(items: [], total: 0, pagina: 1, porPagina: 20);
-
-  @override
-  Future<Publicacao> buscarPorId(String id) => throw UnimplementedError();
-
-  @override
-  Future<void> deletar(String id) async {}
-}
-
-class _FakeUploadRepository implements UploadPublicacaoImagemRepository {
-  @override
-  Future<String> upload(
-    Uint8List bytes, {
-    required String filename,
-    required String mimeType,
-  }) async => 'https://res.cloudinary.com/demo/image/upload/post.jpg';
-}
-
-class _FakeCurtidasRepository implements CurtidasRepository {
-  @override
-  Future<void> curtir(String publicacaoId) async {}
-
-  @override
-  Future<void> descurtir(String publicacaoId) async {}
-}
-
-class _FakeEventosRepository implements EventosRepository {
-  @override
-  Future<List<Evento>> listar({bool futuros = true, int limite = 10}) async =>
-      const [];
-
-  @override
-  Future<Evento> buscarPorId(String id) => throw UnimplementedError();
-
-  @override
-  Future<Evento> criar(DadosEvento dados) => throw UnimplementedError();
-
-  @override
-  Future<Evento> editar(String id, DadosEvento dados) =>
-      throw UnimplementedError();
-
-  @override
-  Future<void> excluir(String id) => throw UnimplementedError();
-}
-
-class _FakePontosRepository implements PontosRepository {
-  @override
-  Future<List<Ponto>> buscar({
-    required FiltrosLocais filtros,
-    double? lat,
-    double? lng,
-    bool incluirDistancia = false,
-    String? ordem,
-  }) async => const [];
-
-  @override
-  Future<Ponto> buscarPorId(String id) => throw UnimplementedError();
-}
-
-const _ponto = Ponto(
-  id: 'ponto-1',
-  nome: 'Rio das Pratas',
-  latitude: -21.6,
-  longitude: -48.3,
-  cidade: 'Matão',
-  estado: 'SP',
-  tipo: TipoPonto.rio,
-  criadoPor: 'conta-oficial',
-);
+import '../support/fakes_nova_publicacao.dart';
 
 Publicacao _respostaDaApi({
   String autorNome = '',
@@ -162,35 +31,24 @@ void main() {
   late FeedProvider feed;
 
   setUp(() async {
-    authProvider = AuthProvider(repository: _FakeAuthRepository());
-    await authProvider.login(email: 'ana@teste.com', senha: '123456');
+    authProvider = await authLogado();
     store = PublicacoesStore();
   });
 
   Future<Publicacao?> publicar(Publicacao resposta) {
-    final publicacoesRepo = _FakePublicacoesRepository(resposta: resposta);
-    feed = FeedProvider(
-      publicacoesRepo: publicacoesRepo,
-      curtidasRepo: _FakeCurtidasRepository(),
-      eventosRepo: _FakeEventosRepository(),
-      pontosRepo: _FakePontosRepository(),
-      authProvider: authProvider,
-      realtime: FakeRealtimeManager(),
-      store: store,
-    );
     final provider =
-        NovaPublicacaoProvider(
-            publicacoesRepository: publicacoesRepo,
-            uploadRepository: _FakeUploadRepository(),
-            feedProvider: feed,
-            authProvider: authProvider,
+        novaPublicacaoProvider(
+            auth: authProvider,
+            store: store,
+            resposta: resposta,
           )
           ..setFoto(
             bytes: Uint8List.fromList([1, 2, 3]),
             filename: 'foto.jpg',
             mimeType: 'image/jpeg',
           )
-          ..setPonto(_ponto);
+          ..setPonto(pontoTeste);
+    feed = provider.feedProvider;
     return provider.publicar();
   }
 
@@ -202,9 +60,9 @@ void main() {
       final noStore = store.porId('nova')!;
       expect(noStore.autorNome, 'Ana Pescadora');
       expect(noStore.autorUsername, 'ana_pesca');
-      expect(noStore.autorFoto, _usuario.fotoPerfil);
+      expect(noStore.autorFoto, usuarioTeste.fotoPerfil);
       expect(feed.paraVoce.first.autorNome, 'Ana Pescadora');
-      expect(feed.paraVoce.first.autorFoto, _usuario.fotoPerfil);
+      expect(feed.paraVoce.first.autorFoto, usuarioTeste.fotoPerfil);
       expect(devolvida!.autorNome, 'Ana Pescadora');
     },
   );
@@ -225,5 +83,102 @@ void main() {
       noStore.autorFoto,
       'https://res.cloudinary.com/demo/image/upload/api.jpg',
     );
+  });
+
+  group('sugestão do ponto mais próximo', () {
+    test('preenche a sugestão sem sujar o formulário', () async {
+      final provider = novaPublicacaoProvider(
+        auth: authProvider,
+        sugestao: FakeSugestaoPontoService(Future.value(pontoProximo)),
+      );
+      var notificacoes = 0;
+      provider.addListener(() => notificacoes++);
+
+      await provider.carregarSugestao();
+
+      expect(provider.pontoSugerido, same(pontoProximo));
+      expect(provider.pontoSelecionado, isNull);
+      expect(provider.formularioSujo, isFalse);
+      expect(notificacoes, 1);
+    });
+
+    test('usar a sugestão seleciona o ponto e some com ela', () async {
+      final provider = novaPublicacaoProvider(
+        auth: authProvider,
+        sugestao: FakeSugestaoPontoService(Future.value(pontoProximo)),
+      );
+      await provider.carregarSugestao();
+
+      provider.usarSugestao();
+
+      expect(provider.pontoSelecionado, same(pontoProximo));
+      expect(provider.pontoSugerido, isNull);
+      expect(provider.temLocalObrigatorio, isTrue);
+    });
+
+    test('escolher outro ponto pela lista some com a sugestão', () async {
+      final provider = novaPublicacaoProvider(
+        auth: authProvider,
+        sugestao: FakeSugestaoPontoService(Future.value(pontoProximo)),
+      );
+      await provider.carregarSugestao();
+
+      provider.setPonto(pontoTeste);
+
+      expect(provider.pontoSelecionado, same(pontoTeste));
+      expect(provider.pontoSugerido, isNull);
+    });
+
+    test('sugestão que chega depois de escolher um ponto é ignorada', () async {
+      final resposta = Completer<Ponto?>();
+      final provider = novaPublicacaoProvider(
+        auth: authProvider,
+        sugestao: FakeSugestaoPontoService(resposta.future),
+      );
+
+      final carregando = provider.carregarSugestao();
+      provider.setPonto(pontoTeste);
+      resposta.complete(pontoProximo);
+      await carregando;
+
+      expect(provider.pontoSelecionado, same(pontoTeste));
+      expect(provider.pontoSugerido, isNull);
+    });
+
+    test('sem ponto por perto nada muda', () async {
+      final provider = novaPublicacaoProvider(
+        auth: authProvider,
+        sugestao: FakeSugestaoPontoService(Future.value(null)),
+      );
+      var notificacoes = 0;
+      provider.addListener(() => notificacoes++);
+
+      await provider.carregarSugestao();
+
+      expect(provider.pontoSugerido, isNull);
+      expect(notificacoes, 0);
+    });
+
+    test('tela fechada antes da resposta não quebra', () async {
+      final resposta = Completer<Ponto?>();
+      final provider = novaPublicacaoProvider(
+        auth: authProvider,
+        sugestao: FakeSugestaoPontoService(resposta.future),
+      );
+
+      final carregando = provider.carregarSugestao();
+      provider.dispose();
+      resposta.complete(pontoProximo);
+
+      await expectLater(carregando, completes);
+    });
+
+    test('sem serviço de sugestão não faz nada', () async {
+      final provider = novaPublicacaoProvider(auth: authProvider);
+
+      await provider.carregarSugestao();
+
+      expect(provider.pontoSugerido, isNull);
+    });
   });
 }

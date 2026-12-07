@@ -7,6 +7,7 @@ import '../../feed/data/upload_publicacao_imagem_repository.dart';
 import '../../feed/domain/publicacao.dart';
 import '../../feed/providers/feed_provider.dart';
 import '../../pesquisa/domain/ponto.dart';
+import '../data/sugestao_ponto_service.dart';
 
 enum StatusPublicacao { editando, enviando, sucesso, erro }
 
@@ -16,22 +17,26 @@ class NovaPublicacaoProvider extends ChangeNotifier {
     required this.uploadRepository,
     required this.feedProvider,
     required this.authProvider,
+    this.sugestaoPontoService,
   });
 
   final PublicacoesRepository publicacoesRepository;
   final UploadPublicacaoImagemRepository uploadRepository;
   final FeedProvider feedProvider;
   final AuthProvider authProvider;
+  final SugestaoPontoService? sugestaoPontoService;
 
   Uint8List? fotoBytes;
   String? fotoFilename;
   String? fotoMimeType;
   Ponto? pontoSelecionado;
+  Ponto? pontoSugerido;
   String descricao = '';
   double? avaliacaoNota;
   final Set<String> tagsSelecionadas = {};
   StatusPublicacao status = StatusPublicacao.editando;
   String? mensagemErro;
+  bool _descartado = false;
 
   static const int limiteMaximoTags = 5;
   static const int limiteMaximoDescricao = 300;
@@ -63,7 +68,22 @@ class NovaPublicacaoProvider extends ChangeNotifier {
 
   void setPonto(Ponto? novoPonto) {
     pontoSelecionado = novoPonto;
+    if (novoPonto != null) pontoSugerido = null;
     notifyListeners();
+  }
+
+  Future<void> carregarSugestao() async {
+    final service = sugestaoPontoService;
+    if (service == null) return;
+    final ponto = await service.buscarMaisProximo();
+    if (_descartado || ponto == null || pontoSelecionado != null) return;
+    pontoSugerido = ponto;
+    notifyListeners();
+  }
+
+  void usarSugestao() {
+    final ponto = pontoSugerido;
+    if (ponto != null) setPonto(ponto);
   }
 
   void setDescricao(String novaDescricao) {
@@ -152,5 +172,11 @@ class NovaPublicacaoProvider extends ChangeNotifier {
       notifyListeners();
       return null;
     }
+  }
+
+  @override
+  void dispose() {
+    _descartado = true;
+    super.dispose();
   }
 }
