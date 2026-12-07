@@ -85,7 +85,7 @@ function comBanco({ mensagensExistentes = 0, falharEm = null } = {}) {
     if (/INSERT INTO chats/.test(sql)) {
       return { rows: [] };
     }
-    if (/SELECT \* FROM mensagens/.test(sql)) {
+    if (/FROM mensagens m\b/.test(sql)) {
       return { rows: [] };
     }
     throw new Error(`query inesperada: ${sql}`);
@@ -132,6 +132,8 @@ describe('chat.gateway — enviar_mensagem emite eventos realtime', () => {
         texto: 'oi',
         status: 'enviado',
         criadoEm: '2026-10-27T12:00:00.000Z',
+        tipo: 'texto',
+        publicacao: null,
       },
     });
   });

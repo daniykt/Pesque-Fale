@@ -1,6 +1,16 @@
 const { Router } = require('express');
 const pool = require('../../config/database');
 const authMiddleware = require('../../middlewares/auth.middleware');
+const { emitToUser } = require('../../config/socket-emitter');
+const {
+  TEXTO_PUBLICACAO_COMPARTILHADA,
+  SELECT_MENSAGENS,
+  outroParticipante,
+  verificarMutualFollow,
+  obterOuCriarChat,
+  formatMensagem,
+  emitirAvisosDaConversa,
+} = require('./chat.mensagens');
 
 const router = Router();
 
@@ -76,7 +86,10 @@ router.get('/', authMiddleware, async (req, res) => {
  *           default: 50
  *     responses:
  *       200:
- *         description: Lista paginada de mensagens
+ *         description: >
+ *           Lista paginada de mensagens. Cada mensagem traz `tipo` ("texto" ou "publicacao")
+ *           e `publicacao` ({ id, imagemUrl, descricao, autor { id, nome, username, fotoUrl } }),
+ *           que vem null nas mensagens de texto e quando a publicação compartilhada foi excluída.
  *       404:
  *         description: Chat não encontrado ou usuário não é participante
  */
@@ -99,8 +112,9 @@ router.get('/:chatId/mensagens', authMiddleware, async (req, res) => {
 
     const [result, total] = await Promise.all([
       pool.query(
-        `SELECT * FROM mensagens WHERE chat_id = $1
-         ORDER BY criado_em ASC
+        `${SELECT_MENSAGENS}
+         WHERE m.chat_id = $1
+         ORDER BY m.criado_em ASC
          LIMIT $2 OFFSET $3`,
         [chatId, porPagina, offset]
       ),
@@ -108,15 +122,7 @@ router.get('/:chatId/mensagens', authMiddleware, async (req, res) => {
     ]);
 
     return res.json({
-      data: result.rows.map(m => ({
-        id: m.id,
-        chatId: m.chat_id,
-        userId: m.user_id,
-        nome: m.nome,
-        texto: m.texto,
-        status: m.status,
-        criadoEm: m.criado_em,
-      })),
+      data: result.rows.map(formatMensagem),
       meta: {
         total: parseInt(total.rows[0].count),
         pagina,
@@ -127,6 +133,128 @@ router.get('/:chatId/mensagens', authMiddleware, async (req, res) => {
     console.error(err);
     return res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Erro interno no servidor.' });
   }
+});
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * @swagger
+ * /chats/compartilhar:
+ *   post:
+ *     summary: Compartilhar uma publicação numa conversa
+ *     description: >
+ *       Envia a publicação como mensagem de tipo "publicacao" para outro usuário.
+ *       Só entre quem se segue mutuamente. Cria a conversa se ela ainda não existir
+ *       e emite nova_conversa (primeira mensagem), nova_mensagem_em_conversa e
+ *       nova_mensagem nos rooms pessoais dos dois participantes.
+ *     tags: [Chat]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [outroId, publicacaoId]
+ *             properties:
+ *               outroId:
+ *                 type: string
+ *                 format: uuid
+ *               publicacaoId:
+ *                 type: string
+ *                 format: uuid
+ *     responses:
+ *       201:
+ *         description: Mensagem criada, com tipo "publicacao" e os dados da publicação
+ *       400:
+ *         description: VALIDATION_ERROR (ids inválidos ou o próprio usuário)
+ *       401:
+ *         description: Token ausente ou inválido
+ *       403:
+ *         description: SEM_MUTUAL_FOLLOW
+ *       404:
+ *         description: PUBLICACAO_NAO_ENCONTRADA
+ */
+router.post('/compartilhar', authMiddleware, async (req, res) => {
+  const usuarioId = req.usuario.id;
+  const { outroId, publicacaoId } = req.body ?? {};
+
+  const details = [];
+  if (typeof outroId !== 'string' || !UUID.test(outroId)) {
+    details.push({ campo: 'outroId', mensagem: 'Informe um usuário válido.' });
+  } else if (outroId === usuarioId) {
+    details.push({ campo: 'outroId', mensagem: 'Não é possível enviar para você mesmo.' });
+  }
+  if (typeof publicacaoId !== 'string' || !UUID.test(publicacaoId)) {
+    details.push({ campo: 'publicacaoId', mensagem: 'Informe uma publicação válida.' });
+  }
+  if (details.length > 0) {
+    return res.status(400).json({ error: 'VALIDATION_ERROR', message: 'Verifique os campos.', details });
+  }
+
+  let mensagem;
+  let chatId;
+  try {
+    const mutuo = await verificarMutualFollow(usuarioId, outroId);
+    if (!mutuo) {
+      return res.status(403).json({
+        error: 'SEM_MUTUAL_FOLLOW',
+        message: 'Vocês precisam se seguir mutuamente para conversar.',
+      });
+    }
+
+    const publicacao = await pool.query(
+      `SELECT p.id, p.imagem_url, p.descricao,
+              a.id AS autor_id, a.nome AS autor_nome, a.username AS autor_username, a.foto_perfil AS autor_foto
+       FROM publicacoes p
+       JOIN usuarios a ON a.id = p.autor_id
+       WHERE p.id = $1`,
+      [publicacaoId]
+    );
+    if (publicacao.rows.length === 0) {
+      return res.status(404).json({
+        error: 'PUBLICACAO_NAO_ENCONTRADA',
+        message: 'Publicação não encontrada.',
+      });
+    }
+    const p = publicacao.rows[0];
+
+    const remetente = await pool.query('SELECT nome FROM usuarios WHERE id = $1', [usuarioId]);
+    const nome = remetente.rows[0]?.nome ?? 'Usuário';
+
+    chatId = await obterOuCriarChat(usuarioId, outroId);
+
+    const inserida = await pool.query(
+      `INSERT INTO mensagens (chat_id, user_id, nome, texto, tipo, publicacao_id)
+       VALUES ($1, $2, $3, $4, 'publicacao', $5)
+       RETURNING *`,
+      [chatId, usuarioId, nome, TEXTO_PUBLICACAO_COMPARTILHADA, publicacaoId]
+    );
+
+    mensagem = formatMensagem({
+      ...inserida.rows[0],
+      publicacao_ref_id: p.id,
+      publicacao_imagem_url: p.imagem_url,
+      publicacao_descricao: p.descricao,
+      publicacao_autor_id: p.autor_id,
+      publicacao_autor_nome: p.autor_nome,
+      publicacao_autor_username: p.autor_username,
+      publicacao_autor_foto: p.autor_foto,
+    });
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Erro interno no servidor.' });
+  }
+
+  await emitirAvisosDaConversa(chatId, usuarioId, mensagem);
+
+  try {
+    emitToUser(outroParticipante(chatId, usuarioId), 'nova_mensagem', mensagem);
+    emitToUser(usuarioId, 'nova_mensagem', mensagem);
+  } catch (err) {
+    console.error('[chat] erro pós-insert, mensagem já salva:', err);
+  }
+
+  return res.status(201).json({ data: mensagem });
 });
 
 module.exports = router;
