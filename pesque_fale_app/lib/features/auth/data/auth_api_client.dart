@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 
 import '../domain/auth_result.dart';
+import '../domain/usuario.dart';
 import 'auth_exceptions.dart';
 
 class AuthApiClient {
@@ -15,6 +16,7 @@ class AuthApiClient {
   final http.Client _client;
 
   static const _timeout = Duration(seconds: 10);
+  static const _timeoutSessao = Duration(seconds: 60);
 
   Future<AuthResult> cadastrar({
     required String nome,
@@ -34,16 +36,37 @@ class AuthApiClient {
     return _post('/auth/login', {'email': email, 'senha': senha});
   }
 
-  Future<AuthResult> _post(String path, Map<String, dynamic> body) async {
-    http.Response response;
+  Future<Usuario> buscarMe(String token) async {
+    final response = await _enviar(
+      _client.get(
+        Uri.parse('$baseUrl/usuarios/me'),
+        headers: {'Authorization': 'Bearer $token'},
+      ),
+      _timeoutSessao,
+    );
+
+    if (response.statusCode == 401 || response.statusCode == 404) {
+      throw const SessaoInvalidaException();
+    }
+    if (response.statusCode != 200) throw const InternalServerException();
+
+    final Object? json;
     try {
-      response = await _client
-          .post(
-            Uri.parse('$baseUrl$path'),
-            headers: const {'Content-Type': 'application/json'},
-            body: jsonEncode(body),
-          )
-          .timeout(_timeout);
+      json = jsonDecode(response.body);
+    } on FormatException {
+      throw const InternalServerException();
+    }
+    final data = json is Map<String, dynamic> ? json['data'] : null;
+    if (data is! Map<String, dynamic>) throw const InternalServerException();
+    return Usuario.fromJson(data);
+  }
+
+  Future<http.Response> _enviar(
+    Future<http.Response> requisicao,
+    Duration timeout,
+  ) async {
+    try {
+      return await requisicao.timeout(timeout);
     } on TimeoutException {
       throw const NetworkException();
     } on SocketException {
@@ -51,6 +74,17 @@ class AuthApiClient {
     } on http.ClientException {
       throw const NetworkException();
     }
+  }
+
+  Future<AuthResult> _post(String path, Map<String, dynamic> body) async {
+    final response = await _enviar(
+      _client.post(
+        Uri.parse('$baseUrl$path'),
+        headers: const {'Content-Type': 'application/json'},
+        body: jsonEncode(body),
+      ),
+      _timeout,
+    );
 
     final Map<String, dynamic> json = response.body.isEmpty
         ? const {}
