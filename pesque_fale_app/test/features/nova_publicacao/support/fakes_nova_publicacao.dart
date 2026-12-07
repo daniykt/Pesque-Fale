@@ -5,6 +5,7 @@ import 'package:pesque_fale_app/features/auth/data/auth_repository.dart';
 import 'package:pesque_fale_app/features/auth/domain/auth_result.dart';
 import 'package:pesque_fale_app/features/auth/domain/usuario.dart';
 import 'package:pesque_fale_app/features/auth/providers/auth_provider.dart';
+import 'package:pesque_fale_app/features/clima/data/localizacao_service.dart';
 import 'package:pesque_fale_app/features/feed/data/curtidas_repository.dart';
 import 'package:pesque_fale_app/features/feed/data/eventos_repository.dart';
 import 'package:pesque_fale_app/features/feed/data/publicacoes_repository.dart';
@@ -14,6 +15,7 @@ import 'package:pesque_fale_app/features/feed/domain/evento.dart';
 import 'package:pesque_fale_app/features/feed/domain/publicacao.dart';
 import 'package:pesque_fale_app/features/feed/providers/feed_provider.dart';
 import 'package:pesque_fale_app/features/feed/providers/publicacoes_store.dart';
+import 'package:pesque_fale_app/features/nova_publicacao/data/sugestao_ponto_service.dart';
 import 'package:pesque_fale_app/features/nova_publicacao/providers/nova_publicacao_provider.dart';
 import 'package:pesque_fale_app/features/pesquisa/data/pontos_repository.dart';
 import 'package:pesque_fale_app/features/pesquisa/domain/filtros_locais.dart';
@@ -39,6 +41,18 @@ const pontoTeste = Ponto(
   cidade: 'Matão',
   estado: 'SP',
   tipo: TipoPonto.rio,
+  criadoPor: 'conta-oficial',
+);
+
+const pontoProximo = Ponto(
+  id: 'ponto-2',
+  nome: 'Pesqueiro Bom Retiro',
+  latitude: -21.61,
+  longitude: -48.36,
+  cidade: 'Matão',
+  estado: 'SP',
+  tipo: TipoPonto.pesqueiro,
+  distanciaKm: 1.2,
   criadoPor: 'conta-oficial',
 );
 
@@ -126,7 +140,27 @@ class FakeEventosRepository implements EventosRepository {
   Future<void> excluir(String id) => throw UnimplementedError();
 }
 
+class BuscaPontos {
+  const BuscaPontos({
+    required this.filtros,
+    required this.lat,
+    required this.lng,
+    required this.incluirDistancia,
+  });
+
+  final FiltrosLocais filtros;
+  final double? lat;
+  final double? lng;
+  final bool incluirDistancia;
+}
+
 class FakePontosRepository implements PontosRepository {
+  FakePontosRepository({this.pontos = const [], this.erro});
+
+  final List<Ponto> pontos;
+  final Object? erro;
+  final List<BuscaPontos> buscas = [];
+
   @override
   Future<List<Ponto>> buscar({
     required FiltrosLocais filtros,
@@ -134,10 +168,57 @@ class FakePontosRepository implements PontosRepository {
     double? lng,
     bool incluirDistancia = false,
     String? ordem,
-  }) async => const [];
+  }) async {
+    buscas.add(
+      BuscaPontos(
+        filtros: filtros,
+        lat: lat,
+        lng: lng,
+        incluirDistancia: incluirDistancia,
+      ),
+    );
+    final erro = this.erro;
+    if (erro != null) throw erro;
+    return pontos;
+  }
 
   @override
   Future<Ponto> buscarPorId(String id) => throw UnimplementedError();
+}
+
+class FakeLocalizacaoService implements LocalizacaoService {
+  FakeLocalizacaoService({this.resultado, this.erro});
+
+  final ResultadoLocalizacao? resultado;
+  final Object? erro;
+  final List<bool> pedidos = [];
+
+  @override
+  Future<ResultadoLocalizacao> obter({required bool pedirPermissao}) async {
+    pedidos.add(pedirPermissao);
+    final erro = this.erro;
+    if (erro != null) throw erro;
+    return resultado ??
+        const LocalizacaoIndisponivel(MotivoSemLocalizacao.negada);
+  }
+
+  @override
+  Future<void> abrirConfiguracoes(MotivoSemLocalizacao motivo) async {}
+}
+
+class FakeSugestaoPontoService implements SugestaoPontoService {
+  FakeSugestaoPontoService(this.resposta);
+
+  final Future<Ponto?> resposta;
+
+  @override
+  LocalizacaoService get localizacao => throw UnimplementedError();
+
+  @override
+  PontosRepository get pontosRepository => throw UnimplementedError();
+
+  @override
+  Future<Ponto?> buscarMaisProximo() => resposta;
 }
 
 Future<AuthProvider> authLogado() async {
@@ -150,6 +231,7 @@ NovaPublicacaoProvider novaPublicacaoProvider({
   required AuthProvider auth,
   PublicacoesStore? store,
   Publicacao? resposta,
+  SugestaoPontoService? sugestao,
 }) {
   final publicacoesRepo = FakePublicacoesRepository(resposta: resposta);
   return NovaPublicacaoProvider(
@@ -165,5 +247,6 @@ NovaPublicacaoProvider novaPublicacaoProvider({
       store: store ?? PublicacoesStore(),
     ),
     authProvider: auth,
+    sugestaoPontoService: sugestao,
   );
 }

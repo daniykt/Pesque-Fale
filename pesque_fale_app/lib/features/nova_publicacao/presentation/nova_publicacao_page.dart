@@ -3,6 +3,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_spacing.dart';
 import '../../../shared/widgets/app_snackbar.dart';
 import '../providers/nova_publicacao_provider.dart';
 import 'widgets/botao_publicar.dart';
@@ -12,6 +13,7 @@ import 'widgets/campo_foto.dart';
 import 'widgets/campo_local.dart';
 import 'widgets/campo_tags.dart';
 import 'widgets/selecao_ponto_bottom_sheet.dart';
+import 'widgets/sugestao_ponto.dart';
 
 class NovaPublicacaoPage extends StatelessWidget {
   const NovaPublicacaoPage({super.key});
@@ -45,6 +47,11 @@ class NovaPublicacaoPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 24),
                 const _LabelObrigatorio(texto: 'Local'),
+                if (provider.pontoSugerido case final sugerido?
+                    when provider.pontoSelecionado == null) ...[
+                  SugestaoPonto(ponto: sugerido, onUsar: provider.usarSugestao),
+                  const SizedBox(height: AppSpacing.sm),
+                ],
                 CampoLocal(
                   ponto: provider.pontoSelecionado,
                   onSelecionar: () => _selecionarPonto(context, provider),
