@@ -20,7 +20,11 @@ import 'features/auth/data/auth_api_client.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/auth/data/auth_repository_http.dart';
 import 'features/auth/data/auth_repository_mock.dart';
+import 'features/auth/data/sessao_repository.dart';
+import 'features/auth/data/sessao_repository_http.dart';
+import 'features/auth/data/sessao_repository_mock.dart';
 import 'features/auth/data/token_storage.dart';
+import 'features/auth/presentation/abrindo/abrindo_page.dart';
 import 'features/auth/presentation/cadastro/cadastro_page.dart';
 import 'features/auth/presentation/entrando/entrando_page.dart';
 import 'features/auth/presentation/login/login_page.dart';
@@ -104,10 +108,18 @@ import 'features/tour/providers/tour_provider.dart';
 
 void main() {
   final tokenStorage = TokenStorage();
+  final authApiClient = AuthApiClient(baseUrl: AppConfig.apiBaseUrl);
   final AuthRepository authRepository = AppConfig.useMock
       ? AuthRepositoryMock(tokenStorage: tokenStorage)
       : AuthRepositoryHttp(
-          apiClient: AuthApiClient(baseUrl: AppConfig.apiBaseUrl),
+          apiClient: authApiClient,
+          tokenStorage: tokenStorage,
+        );
+
+  final SessaoRepository sessaoRepository = AppConfig.useMock
+      ? SessaoRepositoryMock(tokenStorage: tokenStorage)
+      : SessaoRepositoryHttp(
+          apiClient: authApiClient,
           tokenStorage: tokenStorage,
         );
 
@@ -237,7 +249,10 @@ void main() {
                 ..iniciar(),
         ),
         ChangeNotifierProvider(
-          create: (_) => AuthProvider(repository: authRepository),
+          create: (_) => AuthProvider(
+            repository: authRepository,
+            sessaoRepository: sessaoRepository,
+          ),
         ),
         ChangeNotifierProxyProvider<AuthProvider, RealtimeManager>(
           // Ninguém lê o manager ainda; sem lazy: false ele nunca seria
@@ -382,8 +397,9 @@ class PesqueFaleApp extends StatelessWidget {
       locale: const Locale('pt', 'BR'),
       supportedLocales: const [Locale('pt', 'BR')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      initialRoute: '/cadastro',
+      initialRoute: '/abrindo',
       routes: {
+        '/abrindo': (_) => const AbrindoPage(),
         '/cadastro': (_) => const CadastroPage(),
         '/login': (_) => const LoginPage(),
         '/onboarding': (context) => ChangeNotifierProvider<OnboardingProvider>(

@@ -26,6 +26,10 @@ class NetworkException extends AuthException {
   const NetworkException() : super('Sem conexão com o servidor.');
 }
 
+class SessaoInvalidaException extends AuthException {
+  const SessaoInvalidaException() : super('Sua sessão expirou. Entre de novo.');
+}
+
 class InternalServerException extends AuthException {
   const InternalServerException() : super('Erro no servidor. Tente novamente.');
 }

@@ -2,15 +2,18 @@ import 'package:flutter/foundation.dart';
 
 import '../data/auth_exceptions.dart';
 import '../data/auth_repository.dart';
+import '../data/sessao_repository.dart';
 import '../domain/auth_result.dart';
+import '../domain/resultado_sessao.dart';
 import '../domain/usuario.dart';
 
 enum AuthStatus { idle, loading, success, error }
 
 class AuthProvider extends ChangeNotifier {
-  AuthProvider({required this.repository});
+  AuthProvider({required this.repository, this.sessaoRepository});
 
   final AuthRepository repository;
+  final SessaoRepository? sessaoRepository;
 
   AuthStatus _status = AuthStatus.idle;
   String? _errorMessage;
@@ -61,6 +64,14 @@ class AuthProvider extends ChangeNotifier {
     } on AuthException catch (e) {
       _setError(e.message);
     }
+  }
+
+  Future<ResultadoSessao> restaurarSessao() async {
+    final sessao = sessaoRepository;
+    if (sessao == null) return const SessaoAusente();
+    final resultado = await sessao.restaurar();
+    if (resultado is SessaoRestaurada) _setSuccess(resultado.authResult);
+    return resultado;
   }
 
   Future<void> signOut() async {
