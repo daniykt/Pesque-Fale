@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:pesque_fale_app/core/theme/app_theme.dart';
 import 'package:pesque_fale_app/features/chat/domain/mensagem.dart';
 import 'package:pesque_fale_app/features/chat/presentation/widgets/bolha_mensagem.dart';
+import 'package:pesque_fale_app/features/chat/presentation/widgets/card_publicacao_compartilhada.dart';
 
 void main() {
   GoogleFonts.config.allowRuntimeFetching = false;
@@ -79,5 +80,46 @@ void main() {
     );
 
     expect(find.text('09:05'), findsOneWidget);
+  });
+
+  Mensagem compartilhada({PublicacaoCompartilhada? publicacao}) => Mensagem(
+    id: 'm2',
+    chatId: 'u1_u2',
+    userId: 'eu',
+    nome: 'Ana',
+    texto: 'Compartilhou uma publicação',
+    status: StatusMensagem.visto,
+    criadoEm: DateTime(2026, 12, 7, 9, 5),
+    tipo: TipoMensagem.publicacao,
+    publicacao: publicacao,
+  );
+
+  testWidgets('mensagem de publicação mostra o card no lugar do texto', (
+    tester,
+  ) async {
+    await montar(
+      tester,
+      mensagem: compartilhada(
+        publicacao: const PublicacaoCompartilhada(
+          id: 'pub-1',
+          autorNome: 'Carlos',
+          descricao: 'Tucunaré na represa',
+        ),
+      ),
+      ehMinha: true,
+    );
+
+    expect(find.byType(CardPublicacaoCompartilhada), findsOneWidget);
+    expect(find.text('Carlos'), findsOneWidget);
+    expect(find.text('Compartilhou uma publicação'), findsNothing);
+    expect(find.text('09:05'), findsOneWidget);
+    expect(find.byIcon(Icons.done_all), findsOneWidget);
+  });
+
+  testWidgets('publicação excluída mostra o card indisponível', (tester) async {
+    await montar(tester, mensagem: compartilhada(), ehMinha: false);
+
+    expect(find.text('Publicação indisponível'), findsOneWidget);
+    expect(find.text('Compartilhou uma publicação'), findsNothing);
   });
 }
