@@ -14,6 +14,7 @@ class ConfirmacaoSheet {
     required String confirmar,
     required IconData iconeConfirmar,
     required String cancelar,
+    bool destrutiva = true,
   }) async {
     final confirmou = await showModalBottomSheet<bool>(
       context: context,
@@ -23,6 +24,8 @@ class ConfirmacaoSheet {
       builder: (sheetContext) {
         final colors = Theme.of(sheetContext).extension<AppColors>()!;
         final textos = Theme.of(sheetContext).textTheme;
+        final corIcone = destrutiva ? colors.danger : colors.primaryAccent;
+        final corTexto = destrutiva ? colors.danger : colors.textPrimary;
         return SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -58,8 +61,8 @@ class ConfirmacaoSheet {
                 ),
               ),
               ListTile(
-                leading: Icon(iconeConfirmar, color: colors.danger),
-                title: Text(confirmar, style: TextStyle(color: colors.danger)),
+                leading: Icon(iconeConfirmar, color: corIcone),
+                title: Text(confirmar, style: TextStyle(color: corTexto)),
                 onTap: () => Navigator.pop(sheetContext, true),
               ),
               ListTile(

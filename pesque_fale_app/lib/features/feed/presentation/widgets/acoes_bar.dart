@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -8,6 +7,7 @@ import '../../../../shared/widgets/app_snackbar.dart';
 import '../../../auth/providers/auth_provider.dart';
 import '../../domain/publicacao.dart';
 import '../../providers/feed_provider.dart';
+import 'compartilhar_sheet.dart';
 
 class AcoesBar extends StatefulWidget {
   const AcoesBar({
@@ -120,13 +120,7 @@ class _AcoesBarState extends State<AcoesBar> {
     }
   }
 
-  void _compartilhar() {
-    final p = widget.publicacao;
-    final texto =
-        'Confira a publicação de ${p.autorNome} no Pesque & Fale'
-        '${p.descricao != null && p.descricao!.isNotEmpty ? ": ${p.descricao}" : ""}';
-    Share.share(texto);
-  }
+  void _compartilhar() => CompartilharSheet.show(context, widget.publicacao);
 }
 
 class _AcaoBotao extends StatelessWidget {

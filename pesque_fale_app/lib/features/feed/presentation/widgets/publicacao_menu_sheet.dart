@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/app_snackbar.dart';
@@ -9,6 +8,7 @@ import '../../../auth/providers/auth_provider.dart';
 import '../../data/publicacoes_repository.dart';
 import '../../domain/publicacao.dart';
 import '../../providers/feed_provider.dart';
+import 'compartilhar_sheet.dart';
 
 class PublicacaoMenuSheet {
   PublicacaoMenuSheet._();
@@ -80,10 +80,7 @@ class PublicacaoMenuSheet {
               title: const Text('Compartilhar'),
               onTap: () {
                 Navigator.pop(sheetContext);
-                final texto =
-                    'Confira a publicação de ${publicacao.autorNome} no Pesque & Fale'
-                    '${publicacao.descricao != null && publicacao.descricao!.isNotEmpty ? ": ${publicacao.descricao}" : ""}';
-                Share.share(texto);
+                CompartilharSheet.show(context, publicacao);
               },
             ),
             ListTile(

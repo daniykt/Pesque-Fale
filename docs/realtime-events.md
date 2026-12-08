@@ -37,17 +37,49 @@ Os eventos de publicação (`publicacao_criada`, `publicacao_removida`, `publica
 
 **Reavaliar se:** a base crescer a ponto de o tráfego de broadcast pesar; aí o caminho é room por publicação visível, com `join`/`leave` em lote.
 
+## Formato da mensagem
+
+Todo evento que leva mensagens (`historico`, `nova_mensagem` e `nova_conversa.ultimaMensagem`) usa o mesmo objeto, igual ao de `GET /chats/:chatId/mensagens`:
+
+```json
+{
+  "id": "...",
+  "chatId": "uuidA_uuidB",
+  "userId": "...",
+  "nome": "...",
+  "texto": "...",
+  "status": "enviado",
+  "criadoEm": "ISO-8601",
+  "tipo": "texto",
+  "publicacao": null
+}
+```
+
+- `tipo`: `"texto"` ou `"publicacao"`. As mensagens anteriores à migration 009 são `"texto"`.
+- `publicacao`: `null` nas mensagens de texto. Nas de tipo `"publicacao"`, traz a publicação compartilhada:
+  ```json
+  {
+    "id": "...",
+    "imagemUrl": "...",
+    "descricao": "...",
+    "autor": { "id": "...", "nome": "...", "username": "...", "fotoUrl": "..." }
+  }
+  ```
+  Se a publicação foi excluída depois do envio, `tipo` continua `"publicacao"` e `publicacao` vem `null`: o app mostra "Publicação indisponível".
+- Nas mensagens de tipo `"publicacao"`, o `texto` é `"Compartilhou uma publicação"`. É o que aparece na prévia da lista de conversas e o que o app antigo (v1.1.0), que não conhece os campos novos, mostra no balão.
+- **Introduzido em:** v1.2.3 (#335): campos `tipo` e `publicacao`.
+
 ## Server → Client
 
 ### `nova_conversa`
 - **Room:** `user:<destinatarioId>` + `user:<remetenteId>`
-- **Quando:** primeira mensagem de um chat é enviada
+- **Quando:** primeira mensagem de um chat é enviada, pelo `enviar_mensagem` ou pelo `POST /chats/compartilhar`
 - **Payload:**
   ```json
   {
     "conversaId": "uuidA_uuidB",
     "remetente": { "id": "...", "nome": "...", "username": "...", "fotoUrl": "..." },
-    "ultimaMensagem": { "id": "...", "chatId": "...", "userId": "...", "nome": "...", "texto": "...", "status": "enviado", "criadoEm": "..." }
+    "ultimaMensagem": { "id": "...", "chatId": "...", "userId": "...", "nome": "...", "texto": "...", "status": "enviado", "criadoEm": "...", "tipo": "texto", "publicacao": null }
   }
   ```
 - **Consumidor no app:** `InboxProvider` (via `RealtimeManager`). No destinatário, a conversa entra no topo com `naoLidas: 1`. No remetente, o payload não traz os dados do destinatário, então o provider recarrega a lista pelo REST.
@@ -55,7 +87,7 @@ Os eventos de publicação (`publicacao_criada`, `publicacao_removida`, `publica
 
 ### `nova_mensagem_em_conversa`
 - **Room:** `user:<destinatarioId>` + `user:<remetenteId>`
-- **Quando:** qualquer mensagem é enviada (incluindo a primeira). Na primeira, sai logo depois de `nova_conversa`.
+- **Quando:** qualquer mensagem é enviada (incluindo a primeira), pelo `enviar_mensagem` ou pelo `POST /chats/compartilhar`. Na primeira, sai logo depois de `nova_conversa`. Numa publicação compartilhada, o `previewTexto` é `"Compartilhou uma publicação"`.
 - **Payload:**
   ```json
   {
@@ -219,14 +251,16 @@ Ao reconectar, o servidor não reenvia os eventos perdidos durante a queda. Por 
 Logout e login não deixam listeners duplicados: o `FeedProvider` é global e assina os eventos uma vez só, no construtor; o `RealtimeManager` guarda as assinaturas e as aplica uma vez em cada socket novo. Introduzido em 10.5.6 (#263).
 
 ### `nova_mensagem` (pré-existente)
-- **Room:** `<chatId>`
+- **Room:**
+  - `<chatId>`, quando a mensagem vem do `enviar_mensagem`;
+  - `user:<remetenteId>` + `user:<destinatarioId>`, quando vem do `POST /chats/compartilhar`. A rota REST não está no room da conversa; os rooms pessoais alcançam a tela aberta em qualquer dispositivo.
 - **Quando:** mensagem enviada em um chat
-- **Payload:** objeto `Mensagem` completo
-- **Consumidor no app:** `ChatProvider` (tela de conversa aberta, via `RealtimeManager` desde a 9.6.4.1 (#215)). Descarta eventos cujo `chatId` não é o da conversa aberta: o socket global continua nos rooms de conversas abertas antes.
-- **Introduzido em:** fase anterior à epic #183
+- **Payload:** objeto da mensagem completo (ver [Formato da mensagem](#formato-da-mensagem))
+- **Consumidor no app:** `ChatProvider` (tela de conversa aberta, via `RealtimeManager` desde a 9.6.4.1 (#215)). Descarta eventos cujo `chatId` não é o da conversa aberta: o socket global continua nos rooms de conversas abertas antes, e os rooms pessoais recebem mensagens de todas as conversas.
+- **Introduzido em:** fase anterior à epic #183. Envio pelo `POST /chats/compartilhar` em v1.2.3 (#335).
 
 ### `historico`, `mensagens_vistas`, `outro_digitando`, `outro_parou_digitando`
-Pré-existentes. Detalhes na seção 2.5 do `realtime-audit.md`. Consumidos pelo `ChatProvider` via `RealtimeManager`: `mensagens_vistas` é filtrado pelo `chatId`; `outro_digitando`/`outro_parou_digitando` não trazem `chatId` e são filtrados pelo `userId` do outro participante.
+Pré-existentes. Detalhes na seção 2.5 do `realtime-audit.md`. As mensagens do `historico` seguem o [Formato da mensagem](#formato-da-mensagem). Consumidos pelo `ChatProvider` via `RealtimeManager`: `mensagens_vistas` é filtrado pelo `chatId`; `outro_digitando`/`outro_parou_digitando` não trazem `chatId` e são filtrados pelo `userId` do outro participante.
 
 ### `erro`
 - **Room:** socket específico do emissor (via `socket.emit`)

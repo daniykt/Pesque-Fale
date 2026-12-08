@@ -22,10 +22,20 @@ class ConversasApiClient {
 
   Future<Map<String, dynamic>> listar() => _request('GET', '/chats');
 
+  Future<Map<String, dynamic>> compartilhar({
+    required String outroId,
+    required String publicacaoId,
+  }) => _request(
+    'POST',
+    '/chats/compartilhar',
+    body: {'outroId': outroId, 'publicacaoId': publicacaoId},
+  );
+
   Future<Map<String, dynamic>> _request(
     String method,
     String path, {
     Map<String, String>? queryParams,
+    Map<String, dynamic>? body,
   }) async {
     final token = await tokenStorage.readToken();
     http.Response response;
@@ -38,6 +48,7 @@ class ConversasApiClient {
           'Content-Type': 'application/json',
           if (token != null) 'Authorization': 'Bearer $token',
         });
+      if (body != null) request.body = jsonEncode(body);
 
       final streamed = await _client.send(request).timeout(_timeout);
       response = await http.Response.fromStream(streamed);
@@ -62,11 +73,17 @@ class ConversasApiClient {
       return json;
     }
 
-    throw _mapError(response.statusCode);
+    throw _mapError(response.statusCode, json['error']);
   }
 
-  ConversasException _mapError(int statusCode) {
+  ConversasException _mapError(int statusCode, Object? codigo) {
     if (statusCode == 401) return const NaoAutenticadoException();
+    if (statusCode == 403 && codigo == 'SEM_MUTUAL_FOLLOW') {
+      return const SemMutualFollowException();
+    }
+    if (statusCode == 404 && codigo == 'PUBLICACAO_NAO_ENCONTRADA') {
+      return const PublicacaoNaoEncontradaException();
+    }
     return const InternalServerException();
   }
 }

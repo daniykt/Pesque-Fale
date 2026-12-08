@@ -85,6 +85,91 @@ describe('GET /v1/chats/:chatId/mensagens', () => {
     expect(res.body.meta).toHaveProperty('total');
   });
 
+  it('mensagem de texto anterior à migration 009 vem com tipo texto e publicacao null', async () => {
+    pool.query
+      .mockResolvedValueOnce({ rows: [{ id: 'user-1_user-2' }] })
+      .mockResolvedValueOnce({ rows: [mensagemMock] })
+      .mockResolvedValueOnce({ rows: [{ count: '1' }] });
+
+    const res = await request(app)
+      .get('/v1/chats/user-1_user-2/mensagens')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.body.data[0]).toEqual({
+      id: 'msg-1',
+      chatId: 'user-1_user-2',
+      userId: 'user-1',
+      nome: 'Fulano',
+      texto: 'Boa pescaria!',
+      status: 'enviado',
+      criadoEm: '2026-01-01T00:00:00.000Z',
+      tipo: 'texto',
+      publicacao: null,
+    });
+  });
+
+  it('publicação compartilhada vem com os dados da publicação e do autor, sem email', async () => {
+    pool.query
+      .mockResolvedValueOnce({ rows: [{ id: 'user-1_user-2' }] })
+      .mockResolvedValueOnce({
+        rows: [{
+          ...mensagemMock,
+          texto: 'Compartilhou uma publicação',
+          tipo: 'publicacao',
+          publicacao_id: 'pub-1',
+          publicacao_ref_id: 'pub-1',
+          publicacao_imagem_url: 'https://res.cloudinary.com/demo/image/upload/pub.jpg',
+          publicacao_descricao: 'Tucunaré na represa',
+          publicacao_autor_id: 'user-3',
+          publicacao_autor_nome: 'Carlos',
+          publicacao_autor_username: 'carlos_pesca',
+          publicacao_autor_foto: null,
+          email: 'nao-deve-sair@teste.com',
+        }],
+      })
+      .mockResolvedValueOnce({ rows: [{ count: '1' }] });
+
+    const res = await request(app)
+      .get('/v1/chats/user-1_user-2/mensagens')
+      .set('Authorization', `Bearer ${token}`);
+
+    const [sql] = pool.query.mock.calls[1];
+    expect(sql).toMatch(/LEFT JOIN publicacoes p ON p\.id = m\.publicacao_id/);
+    expect(sql).toMatch(/LEFT JOIN usuarios a ON a\.id = p\.autor_id/);
+    expect(res.body.data[0].tipo).toBe('publicacao');
+    expect(res.body.data[0].publicacao).toEqual({
+      id: 'pub-1',
+      imagemUrl: 'https://res.cloudinary.com/demo/image/upload/pub.jpg',
+      descricao: 'Tucunaré na represa',
+      autor: { id: 'user-3', nome: 'Carlos', username: 'carlos_pesca', fotoUrl: null },
+    });
+    expect(JSON.stringify(res.body)).not.toMatch(/email/);
+  });
+
+  it('publicação compartilhada e depois excluída vem com tipo publicacao e publicacao null', async () => {
+    pool.query
+      .mockResolvedValueOnce({ rows: [{ id: 'user-1_user-2' }] })
+      .mockResolvedValueOnce({
+        rows: [{
+          ...mensagemMock,
+          texto: 'Compartilhou uma publicação',
+          tipo: 'publicacao',
+          publicacao_id: null,
+          publicacao_ref_id: null,
+        }],
+      })
+      .mockResolvedValueOnce({ rows: [{ count: '1' }] });
+
+    const res = await request(app)
+      .get('/v1/chats/user-1_user-2/mensagens')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data[0].tipo).toBe('publicacao');
+    expect(res.body.data[0].publicacao).toBeNull();
+    expect(res.body.data[0].texto).toBe('Compartilhou uma publicação');
+  });
+
   it('404 quando chat não existe ou usuário não é participante', async () => {
     pool.query.mockResolvedValueOnce({ rows: [] });
 

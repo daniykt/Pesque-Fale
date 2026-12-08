@@ -31,6 +31,85 @@ void main() {
 
       expect(mensagem.status, StatusMensagem.visto);
     });
+
+    Map<String, dynamic> json({Object? tipo, Object? publicacao}) => {
+      'id': 'm1',
+      'chatId': 'u1_u2',
+      'userId': 'u1',
+      'nome': 'Ana',
+      'texto': 'Compartilhou uma publicação',
+      'status': 'enviado',
+      'criadoEm': '2026-12-07T12:00:00Z',
+      'tipo': ?tipo,
+      'publicacao': ?publicacao,
+    };
+
+    test(
+      'JSON sem tipo nem publicacao (API ou mensagem antigas) vira texto',
+      () {
+        final mensagem = Mensagem.fromJson(json());
+
+        expect(mensagem.tipo, TipoMensagem.texto);
+        expect(mensagem.publicacao, isNull);
+        expect(mensagem.texto, 'Compartilhou uma publicação');
+      },
+    );
+
+    test('tipo publicacao traz a publicação compartilhada', () {
+      final mensagem = Mensagem.fromJson(
+        json(
+          tipo: 'publicacao',
+          publicacao: {
+            'id': 'pub-1',
+            'imagemUrl': 'https://res.cloudinary.com/demo/image/upload/pub.jpg',
+            'descricao': 'Tucunaré na represa',
+            'autor': {
+              'id': 'u3',
+              'nome': 'Carlos',
+              'username': 'carlos_pesca',
+              'fotoUrl': null,
+            },
+          },
+        ),
+      );
+
+      expect(mensagem.tipo, TipoMensagem.publicacao);
+      final publicacao = mensagem.publicacao!;
+      expect(publicacao.id, 'pub-1');
+      expect(
+        publicacao.imagemUrl,
+        'https://res.cloudinary.com/demo/image/upload/pub.jpg',
+      );
+      expect(publicacao.descricao, 'Tucunaré na represa');
+      expect(publicacao.autorNome, 'Carlos');
+    });
+
+    test('publicação excluída: tipo publicacao com publicacao null', () {
+      final mensagem = Mensagem.fromJson(json(tipo: 'publicacao'));
+
+      expect(mensagem.tipo, TipoMensagem.publicacao);
+      expect(mensagem.publicacao, isNull);
+    });
+
+    test('tipo desconhecido vira texto e ignora a publicacao', () {
+      final mensagem = Mensagem.fromJson(
+        json(tipo: 'audio', publicacao: {'id': 'pub-1'}),
+      );
+
+      expect(mensagem.tipo, TipoMensagem.texto);
+      expect(mensagem.publicacao, isNull);
+    });
+
+    test('publicação sem descrição, sem foto e sem autor não quebra', () {
+      final mensagem = Mensagem.fromJson(
+        json(tipo: 'publicacao', publicacao: {'id': 'pub-1'}),
+      );
+
+      final publicacao = mensagem.publicacao!;
+      expect(publicacao.imagemUrl, isNull);
+      expect(publicacao.descricao, isNull);
+      expect(publicacao.autorNome, '');
+    });
   });
 
   group('Mensagem.copyWith', () {
@@ -50,6 +129,29 @@ void main() {
       expect(atualizado.status, StatusMensagem.visto);
       expect(atualizado.id, base.id);
       expect(atualizado.texto, base.texto);
+    });
+
+    test('preserva o tipo e a publicação compartilhada', () {
+      const publicacao = PublicacaoCompartilhada(
+        id: 'pub-1',
+        autorNome: 'Carlos',
+      );
+      final compartilhada = Mensagem(
+        id: 'm2',
+        chatId: 'u1_u2',
+        userId: 'u1',
+        nome: 'Ana',
+        texto: 'Compartilhou uma publicação',
+        status: StatusMensagem.enviado,
+        criadoEm: DateTime(2026, 12, 7),
+        tipo: TipoMensagem.publicacao,
+        publicacao: publicacao,
+      );
+
+      final vista = compartilhada.copyWith(status: StatusMensagem.visto);
+
+      expect(vista.tipo, TipoMensagem.publicacao);
+      expect(vista.publicacao, same(publicacao));
     });
   });
 }

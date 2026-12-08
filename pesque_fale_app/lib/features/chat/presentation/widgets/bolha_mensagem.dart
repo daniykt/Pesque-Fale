@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/formatador_data_conversa.dart';
 import '../../domain/mensagem.dart';
+import 'card_publicacao_compartilhada.dart';
 
 class BolhaMensagem extends StatelessWidget {
   const BolhaMensagem({super.key, required this.mensagem, required this.ehMinha});
@@ -38,7 +39,10 @@ class BolhaMensagem extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.end,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(mensagem.texto, style: TextStyle(color: corTexto)),
+            if (mensagem.tipo == TipoMensagem.publicacao)
+              CardPublicacaoCompartilhada(publicacao: mensagem.publicacao)
+            else
+              Text(mensagem.texto, style: TextStyle(color: corTexto)),
             const SizedBox(height: 2),
             Row(
               mainAxisSize: MainAxisSize.min,

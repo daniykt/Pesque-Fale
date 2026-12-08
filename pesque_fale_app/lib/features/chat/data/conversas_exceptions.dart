@@ -20,3 +20,13 @@ class InternalServerException extends ConversasException {
   const InternalServerException()
     : super('Erro no servidor. Tente novamente.');
 }
+
+class SemMutualFollowException extends ConversasException {
+  const SemMutualFollowException()
+    : super('Vocês precisam se seguir para conversar.');
+}
+
+class PublicacaoNaoEncontradaException extends ConversasException {
+  const PublicacaoNaoEncontradaException()
+    : super('Esta publicação não está mais disponível.');
+}
