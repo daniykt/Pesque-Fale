@@ -244,16 +244,33 @@ void main() {
       expect(find.byType(PublicacaoDetalhePage), findsNothing);
     });
 
-    testWidgets('Compartilhar manda o texto da publicação', (tester) async {
+    testWidgets('Compartilhar abre as opções e fora do app manda o texto', (
+      tester,
+    ) async {
       await montarFeed(tester, [_post('p1')]);
 
       await tocar(
         tester,
         noCard('p1', find.widgetWithText(InkWell, 'Compartilhar')),
       );
+      expect(find.text('Enviar no chat'), findsOneWidget);
+      expect(compartilhados, isEmpty);
+
+      await tocar(tester, find.text('Compartilhar fora do app'));
 
       expect(compartilhados, hasLength(1));
       expect(compartilhados.single, contains('Bruno Pescador'));
+    });
+
+    testWidgets('Compartilhar do ⋯ abre as mesmas opções', (tester) async {
+      await montarFeed(tester, [_post('p1')]);
+
+      await tocar(tester, noCard('p1', find.byTooltip('Mais opções')));
+      await tocar(tester, find.widgetWithText(ListTile, 'Compartilhar'));
+
+      expect(find.text('Enviar no chat'), findsOneWidget);
+      expect(find.text('Compartilhar fora do app'), findsOneWidget);
+      expect(compartilhados, isEmpty);
     });
 
     testWidgets('⋯ de outra pessoa mostra as opções de hoje, sem excluir', (
@@ -334,9 +351,11 @@ void main() {
         noCard('p3', find.widgetWithText(InkWell, 'Compartilhar')),
       );
       await tester.pumpAndSettle();
-      expect(compartilhados, hasLength(1));
+      expect(find.text('Compartilhar fora do app'), findsOneWidget);
       expect(find.textContaining('ROTA /assistente'), findsNothing);
 
+      await tester.tapAt(const Offset(180, 20));
+      await tester.pumpAndSettle();
       await tester.tap(noCard('p3', find.text('Curtir')));
       await tester.pumpAndSettle();
       expect(curtidas.curtidas, ['p3']);

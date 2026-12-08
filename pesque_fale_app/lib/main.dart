@@ -29,6 +29,9 @@ import 'features/auth/presentation/cadastro/cadastro_page.dart';
 import 'features/auth/presentation/entrando/entrando_page.dart';
 import 'features/auth/presentation/login/login_page.dart';
 import 'features/auth/providers/auth_provider.dart';
+import 'features/chat/data/compartilhar_repository.dart';
+import 'features/chat/data/compartilhar_repository_http.dart';
+import 'features/chat/data/compartilhar_repository_mock.dart';
 import 'features/chat/data/conversas_api_client.dart';
 import 'features/chat/data/conversas_repository.dart';
 import 'features/chat/data/conversas_repository_http.dart';
@@ -196,6 +199,15 @@ void main() {
           ),
         );
 
+  final CompartilharRepository compartilharRepository = AppConfig.useMock
+      ? CompartilharRepositoryMock()
+      : CompartilharRepositoryHttp(
+          apiClient: ConversasApiClient(
+            baseUrl: AppConfig.apiBaseUrl,
+            tokenStorage: tokenStorage,
+          ),
+        );
+
   final NotificacoesRepository notificacoesRepository = AppConfig.useMock
       ? NotificacoesRepositoryMock()
       : NotificacoesRepositoryHttp(
@@ -306,6 +318,7 @@ void main() {
         Provider<ComentariosRepository>.value(value: comentariosRepository),
         Provider<EventosRepository>.value(value: eventosRepository),
         Provider<ConversasRepository>.value(value: conversasRepository),
+        Provider<CompartilharRepository>.value(value: compartilharRepository),
         Provider<NotificacoesRepository>.value(value: notificacoesRepository),
         ChangeNotifierProxyProvider2<
           AuthProvider,
