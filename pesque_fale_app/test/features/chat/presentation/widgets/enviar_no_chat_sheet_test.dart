@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import 'package:pesque_fale_app/core/theme/app_colors.dart';
 import 'package:pesque_fale_app/core/theme/app_theme.dart';
 import 'package:pesque_fale_app/features/chat/data/compartilhar_repository.dart';
 import 'package:pesque_fale_app/features/chat/data/conversas_exceptions.dart';
@@ -87,6 +88,11 @@ void main() {
 
     expect(find.text('Enviar para Ana?'), findsOneWidget);
     expect(compartilhar.envios, isEmpty);
+    final colors = AppTheme.light.extension<AppColors>()!;
+    expect(
+      tester.widget<Text>(find.text('Enviar')).style?.color,
+      isNot(colors.danger),
+    );
   });
 
   testWidgets('cancelar a confirmação não envia e mantém a lista', (

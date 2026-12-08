@@ -63,6 +63,7 @@ class EnviarNoChatSheet extends StatelessWidget {
       confirmar: 'Enviar',
       iconeConfirmar: Icons.send,
       cancelar: 'Cancelar',
+      destrutiva: false,
     );
     if (!confirmou) return;
 
