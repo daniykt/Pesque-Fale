@@ -134,6 +134,7 @@ describe('chat.gateway — enviar_mensagem emite eventos realtime', () => {
         criadoEm: '2026-10-27T12:00:00.000Z',
         tipo: 'texto',
         publicacao: null,
+        imagem: null,
       },
     });
   });

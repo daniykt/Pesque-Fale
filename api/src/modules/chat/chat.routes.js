@@ -1,6 +1,9 @@
 const { Router } = require('express');
 const pool = require('../../config/database');
 const authMiddleware = require('../../middlewares/auth.middleware');
+const upload = require('../../config/multer');
+const { handleMulterError } = require('../upload/upload.imagem');
+const { enviarImagem } = require('./chat.imagem');
 const { emitToUser } = require('../../config/socket-emitter');
 const {
   TEXTO_PUBLICACAO_COMPARTILHADA,
@@ -87,9 +90,10 @@ router.get('/', authMiddleware, async (req, res) => {
  *     responses:
  *       200:
  *         description: >
- *           Lista paginada de mensagens. Cada mensagem traz `tipo` ("texto" ou "publicacao")
- *           e `publicacao` ({ id, imagemUrl, descricao, autor { id, nome, username, fotoUrl } }),
- *           que vem null nas mensagens de texto e quando a publicação compartilhada foi excluída.
+ *           Lista paginada de mensagens. Cada mensagem traz `tipo` ("texto", "publicacao" ou "imagem"),
+ *           `publicacao` ({ id, imagemUrl, descricao, autor { id, nome, username, fotoUrl } }),
+ *           que vem null fora do tipo "publicacao" e quando a publicação compartilhada foi excluída,
+ *           e `imagem` ({ url, largura, altura }), que vem null fora do tipo "imagem".
  *       404:
  *         description: Chat não encontrado ou usuário não é participante
  */
@@ -256,5 +260,49 @@ router.post('/compartilhar', authMiddleware, async (req, res) => {
 
   return res.status(201).json({ data: mensagem });
 });
+
+/**
+ * @swagger
+ * /chats/imagem:
+ *   post:
+ *     summary: Enviar uma foto numa conversa
+ *     description: >
+ *       Exige que os dois se sigam. Sobe a foto para o Cloudinary (pasta chat, lado maior de até 1600 px),
+ *       grava uma mensagem de tipo "imagem" com o texto "Enviou uma foto" (o que o app antigo mostra)
+ *       e emite nova_conversa (primeira mensagem), nova_mensagem_em_conversa e nova_mensagem
+ *       nos rooms pessoais dos dois participantes. A URL da foto é pública, mas não dá para adivinhar.
+ *     tags: [Chat]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             required: [outroId, imagem]
+ *             properties:
+ *               outroId:
+ *                 type: string
+ *                 format: uuid
+ *               imagem:
+ *                 type: string
+ *                 format: binary
+ *                 description: jpeg, png ou webp, até 5MB
+ *     responses:
+ *       201:
+ *         description: >
+ *           { "data": mensagem } com tipo "imagem" e
+ *           imagem { url, largura, altura }
+ *       400:
+ *         description: VALIDATION_ERROR (outroId inválido, igual ao próprio usuário ou sem imagem)
+ *       401:
+ *         description: Token ausente ou inválido
+ *       403:
+ *         description: SEM_MUTUAL_FOLLOW
+ *       413:
+ *         description: ARQUIVO_MUITO_GRANDE (acima de 5MB)
+ *       415:
+ *         description: FORMATO_INVALIDO (não é jpeg, png ou webp)
+ */
+router.post('/imagem', authMiddleware, upload.single('imagem'), handleMulterError, enviarImagem);
 
 module.exports = router;
