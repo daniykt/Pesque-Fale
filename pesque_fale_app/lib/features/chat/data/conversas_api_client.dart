@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 
 import '../../auth/data/token_storage.dart';
 import 'conversas_exceptions.dart';
@@ -31,6 +33,36 @@ class ConversasApiClient {
     body: {'outroId': outroId, 'publicacaoId': publicacaoId},
   );
 
+  Future<Map<String, dynamic>> enviarImagem({
+    required String outroId,
+    required Uint8List bytes,
+    required String nomeArquivo,
+  }) async {
+    final token = await tokenStorage.readToken();
+    final request =
+        http.MultipartRequest('POST', Uri.parse('$baseUrl/chats/imagem'))
+          ..headers.addAll({
+            if (token != null) 'Authorization': 'Bearer $token',
+          })
+          ..fields['outroId'] = outroId
+          ..files.add(
+            http.MultipartFile.fromBytes(
+              'imagem',
+              bytes,
+              filename: nomeArquivo,
+              contentType: _tipoDaImagem(nomeArquivo),
+            ),
+          );
+    return _enviar(request);
+  }
+
+  MediaType _tipoDaImagem(String nomeArquivo) =>
+      switch (nomeArquivo.split('.').last.toLowerCase()) {
+        'png' => MediaType('image', 'png'),
+        'webp' => MediaType('image', 'webp'),
+        _ => MediaType('image', 'jpeg'),
+      };
+
   Future<Map<String, dynamic>> _request(
     String method,
     String path, {
@@ -38,18 +70,21 @@ class ConversasApiClient {
     Map<String, dynamic>? body,
   }) async {
     final token = await tokenStorage.readToken();
+    final uri = Uri.parse(
+      '$baseUrl$path',
+    ).replace(queryParameters: queryParams);
+    final request = http.Request(method, uri)
+      ..headers.addAll({
+        'Content-Type': 'application/json',
+        if (token != null) 'Authorization': 'Bearer $token',
+      });
+    if (body != null) request.body = jsonEncode(body);
+    return _enviar(request);
+  }
+
+  Future<Map<String, dynamic>> _enviar(http.BaseRequest request) async {
     http.Response response;
     try {
-      final uri = Uri.parse(
-        '$baseUrl$path',
-      ).replace(queryParameters: queryParams);
-      final request = http.Request(method, uri)
-        ..headers.addAll({
-          'Content-Type': 'application/json',
-          if (token != null) 'Authorization': 'Bearer $token',
-        });
-      if (body != null) request.body = jsonEncode(body);
-
       final streamed = await _client.send(request).timeout(_timeout);
       response = await http.Response.fromStream(streamed);
     } on TimeoutException {
@@ -78,6 +113,8 @@ class ConversasApiClient {
 
   ConversasException _mapError(int statusCode, Object? codigo) {
     if (statusCode == 401) return const NaoAutenticadoException();
+    if (statusCode == 413) return const FotoGrandeDemaisException();
+    if (statusCode == 415) return const FormatoFotoNaoSuportadoException();
     if (statusCode == 403 && codigo == 'SEM_MUTUAL_FOLLOW') {
       return const SemMutualFollowException();
     }

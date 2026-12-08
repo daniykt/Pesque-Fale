@@ -93,6 +93,7 @@ class ChatProvider extends ChangeNotifier {
   void _onNovaMensagem(dynamic data) {
     if (data is! Map || _deOutroChat(data)) return;
     final msg = Mensagem.fromJson(Map<String, dynamic>.from(data));
+    if (_jaTem(msg)) return;
     mensagens.add(msg);
     // Mensagem recebida do outro enquanto a tela está visível: marca vista.
     if (msg.userId != usuarioLogadoId && _chatIdAtivo != null) {
@@ -100,6 +101,15 @@ class ChatProvider extends ChangeNotifier {
     }
     notifyListeners();
   }
+
+  void adicionarSeAusente(Mensagem mensagem) {
+    if (_chatIdAtivo != null && mensagem.chatId != _chatIdAtivo) return;
+    if (_jaTem(mensagem)) return;
+    mensagens.add(mensagem);
+    notifyListeners();
+  }
+
+  bool _jaTem(Mensagem mensagem) => mensagens.any((m) => m.id == mensagem.id);
 
   void _onMensagensVistas(dynamic data) {
     if (data is! Map || _deOutroChat(data)) return;

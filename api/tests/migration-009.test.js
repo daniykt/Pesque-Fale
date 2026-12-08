@@ -27,8 +27,8 @@ const nomesAnteriores = fs
 describe('migration 009_mensagens_publicacao.sql', () => {
   it('é a próxima migration depois da 008', () => {
     const arquivos = fs.readdirSync(pasta).filter((arquivo) => arquivo.endsWith('.sql')).sort();
-    expect(arquivos[arquivos.length - 1]).toBe(ARQUIVO);
     expect(arquivos).toContain('008_indices_performance.sql');
+    expect(arquivos[arquivos.indexOf('008_indices_performance.sql') + 1]).toBe(ARQUIVO);
   });
 
   it('adiciona tipo com padrão texto, não nulo e restrito a texto ou publicacao', () => {

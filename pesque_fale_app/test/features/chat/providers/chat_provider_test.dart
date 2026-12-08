@@ -192,6 +192,82 @@ void main() {
       expect(realtime.foiEmitido('marcar_visto'), isFalse);
       expect(notificacoes, 0);
     });
+
+    test('com id que já está na lista é ignorada', () {
+      realtime.emitir(
+        'nova_mensagem',
+        _mensagemJson(id: 'm1', userId: 'outro', texto: 'oi'),
+      );
+      realtime.emitidos.clear();
+      var notificacoes = 0;
+      provider.addListener(() => notificacoes++);
+
+      realtime.emitir(
+        'nova_mensagem',
+        _mensagemJson(id: 'm1', userId: 'outro', texto: 'oi'),
+      );
+
+      expect(provider.mensagens, hasLength(1));
+      expect(realtime.emitidos, isEmpty);
+      expect(notificacoes, 0);
+    });
+  });
+
+  group('adicionarSeAusente', () {
+    setUp(entrarNoChat);
+
+    Mensagem foto({String id = 'f1', String chatId = _chatId}) =>
+        Mensagem.fromJson({
+          ..._mensagemJson(
+            id: id,
+            userId: 'eu',
+            texto: 'Enviou uma foto',
+            chatId: chatId,
+          ),
+          'tipo': 'imagem',
+          'imagem': {'url': 'https://exemplo.com/f.jpg'},
+        });
+
+    test('adiciona a mensagem e notifica', () {
+      var notificacoes = 0;
+      provider.addListener(() => notificacoes++);
+
+      provider.adicionarSeAusente(foto());
+
+      expect(provider.mensagens.single.id, 'f1');
+      expect(provider.mensagens.single.tipo, TipoMensagem.imagem);
+      expect(notificacoes, 1);
+    });
+
+    test('não duplica quando o socket entregou antes', () {
+      realtime.emitir('nova_mensagem', {
+        ..._mensagemJson(id: 'f1', userId: 'eu', texto: 'Enviou uma foto'),
+        'tipo': 'imagem',
+        'imagem': {'url': 'https://exemplo.com/f.jpg'},
+      });
+
+      provider.adicionarSeAusente(foto());
+
+      expect(provider.mensagens, hasLength(1));
+    });
+
+    test('o socket depois não duplica a mensagem já adicionada', () {
+      provider.adicionarSeAusente(foto());
+
+      realtime.emitir('nova_mensagem', {
+        ..._mensagemJson(id: 'f1', userId: 'eu', texto: 'Enviou uma foto'),
+        'tipo': 'imagem',
+        'imagem': {'url': 'https://exemplo.com/f.jpg'},
+      });
+
+      expect(provider.mensagens, hasLength(1));
+    });
+
+    test('de outro chat é ignorada', () {
+      provider.adicionarSeAusente(foto(chatId: 'eu_terceiro'));
+
+      expect(provider.mensagens, isEmpty);
+    });
   });
 
   group('mensagens_vistas', () {

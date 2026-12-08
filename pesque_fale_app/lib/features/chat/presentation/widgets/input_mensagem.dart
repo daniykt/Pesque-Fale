@@ -12,6 +12,7 @@ class InputMensagem extends StatefulWidget {
     required this.onEnviar,
     required this.onDigitando,
     this.habilitado = true,
+    this.onFoto,
   });
 
   final ValueChanged<String> onEnviar;
@@ -22,6 +23,8 @@ class InputMensagem extends StatefulWidget {
   /// pode preparar a mensagem enquanto o chat ressincroniza; quando
   /// `habilitado` volta pra true, o botão fica clicável de novo.
   final bool habilitado;
+
+  final VoidCallback? onFoto;
 
   @override
   State<InputMensagem> createState() => _InputMensagemState();
@@ -63,6 +66,20 @@ class _InputMensagemState extends State<InputMensagem> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
+            if (widget.onFoto != null) ...[
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: IconButton(
+                  tooltip: 'Enviar foto',
+                  iconSize: 28,
+                  color: colors.primaryAccent,
+                  disabledColor: colors.textSecondary,
+                  onPressed: widget.habilitado ? widget.onFoto : null,
+                  icon: const Icon(Icons.photo_camera_outlined),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xxs),
+            ],
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.end,

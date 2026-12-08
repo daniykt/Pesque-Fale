@@ -105,6 +105,7 @@ describe('GET /v1/chats/:chatId/mensagens', () => {
       criadoEm: '2026-01-01T00:00:00.000Z',
       tipo: 'texto',
       publicacao: null,
+      imagem: null,
     });
   });
 
@@ -168,6 +169,38 @@ describe('GET /v1/chats/:chatId/mensagens', () => {
     expect(res.body.data[0].tipo).toBe('publicacao');
     expect(res.body.data[0].publicacao).toBeNull();
     expect(res.body.data[0].texto).toBe('Compartilhou uma publicação');
+  });
+
+  it('foto enviada vem com tipo imagem, url e dimensões, e publicacao null', async () => {
+    pool.query
+      .mockResolvedValueOnce({ rows: [{ id: 'user-1_user-2' }] })
+      .mockResolvedValueOnce({
+        rows: [{
+          ...mensagemMock,
+          texto: 'Enviou uma foto',
+          tipo: 'imagem',
+          publicacao_id: null,
+          publicacao_ref_id: null,
+          imagem_url: 'https://res.cloudinary.com/demo/image/upload/chat/tucunare.jpg',
+          imagem_largura: 1200,
+          imagem_altura: 900,
+        }],
+      })
+      .mockResolvedValueOnce({ rows: [{ count: '1' }] });
+
+    const res = await request(app)
+      .get('/v1/chats/user-1_user-2/mensagens')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data[0].tipo).toBe('imagem');
+    expect(res.body.data[0].texto).toBe('Enviou uma foto');
+    expect(res.body.data[0].publicacao).toBeNull();
+    expect(res.body.data[0].imagem).toEqual({
+      url: 'https://res.cloudinary.com/demo/image/upload/chat/tucunare.jpg',
+      largura: 1200,
+      altura: 900,
+    });
   });
 
   it('404 quando chat não existe ou usuário não é participante', async () => {

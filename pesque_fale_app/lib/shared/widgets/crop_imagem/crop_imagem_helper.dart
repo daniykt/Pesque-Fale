@@ -47,7 +47,7 @@ class CropImagemHelper {
     final origem = await OrigemImagemSheet.show(context);
     if (origem == null || !context.mounted) return null;
 
-    final arquivo = await _escolherArquivo(context, origem);
+    final arquivo = await escolherArquivo(context, origem);
     if (arquivo == null || !context.mounted) return null;
 
     // Valida o arquivo de entrada; a saída do crop é sempre JPEG de tamanho
@@ -68,10 +68,12 @@ class CropImagemHelper {
     return abrirCrop(context, bytes: bytes, modo: modo);
   }
 
-  static Future<XFile?> _escolherArquivo(
+  static Future<XFile?> escolherArquivo(
     BuildContext context,
-    ImageSource origem,
-  ) async {
+    ImageSource origem, {
+    int qualidade = 90,
+    double ladoMaximo = _ladoMaximoOrigem,
+  }) async {
     if (origem == ImageSource.camera &&
         !await _permissaoCameraLiberada(context)) {
       return null;
@@ -80,9 +82,9 @@ class CropImagemHelper {
     try {
       return await ImagePicker().pickImage(
         source: origem,
-        imageQuality: 90,
-        maxWidth: _ladoMaximoOrigem,
-        maxHeight: _ladoMaximoOrigem,
+        imageQuality: qualidade,
+        maxWidth: ladoMaximo,
+        maxHeight: ladoMaximo,
       );
     } on PlatformException catch (e) {
       if (!context.mounted) return null;

@@ -30,6 +30,7 @@ void main() {
     WidgetTester tester, {
     required List<Mensagem> mensagens,
     bool outroDigitando = false,
+    List<Widget> pendentes = const [],
     ThemeData? tema,
   }) {
     return tester.pumpWidget(
@@ -42,6 +43,7 @@ void main() {
               mensagens: mensagens,
               usuarioLogadoId: 'eu',
               outroDigitando: outroDigitando,
+              pendentes: pendentes,
             ),
           ),
         ),
@@ -108,6 +110,27 @@ void main() {
     await tester.pump();
 
     expect(find.byType(IndicadorDigitando), findsNothing);
+  });
+
+  testWidgets('fotos pendentes ficam depois das mensagens e antes do '
+      'digitando', (tester) async {
+    await montar(
+      tester,
+      mensagens: [
+        mensagem(id: '1', userId: 'eu', criadoEm: DateTime(2026, 5, 28, 9)),
+      ],
+      outroDigitando: true,
+      pendentes: const [SizedBox(key: ValueKey('pendente'), height: 40)],
+    );
+    await tester.pump();
+
+    final mensagemY = tester.getTopLeft(find.text('Mensagem 1')).dy;
+    final pendenteY = tester
+        .getTopLeft(find.byKey(const ValueKey('pendente')))
+        .dy;
+    final digitandoY = tester.getTopLeft(find.byType(IndicadorDigitando)).dy;
+    expect(pendenteY, greaterThan(mensagemY));
+    expect(digitandoY, greaterThan(pendenteY));
   });
 
   group('botão de ir para a última mensagem', () {
@@ -206,11 +229,13 @@ void main() {
     // O ChatProvider faz `mensagens.add(msg)` e repassa a MESMA lista. Este
     // harness reproduz isso: o pai é reconstruído com a mesma instância.
     late List<Mensagem> lista;
+    late List<Widget> pendentes;
     late StateSetter reconstruir;
     var altura = 400.0;
 
     Future<void> montarNoFim(WidgetTester tester) async {
       altura = 400;
+      pendentes = [];
       lista = List.generate(
         40,
         (i) => mensagem(
@@ -234,6 +259,7 @@ void main() {
                       mensagens: lista,
                       usuarioLogadoId: 'eu',
                       outroDigitando: false,
+                      pendentes: List.of(pendentes),
                     ),
                   ),
                 );
@@ -301,6 +327,17 @@ void main() {
       await chegar(tester, de: 'outro');
 
       expect(posicao(tester).pixels, 0);
+    });
+
+    testWidgets('ao adicionar uma foto pendente, desce até ela mesmo lendo '
+        'o histórico', (tester) async {
+      await montarNoFim(tester);
+      await lerHistorico(tester);
+
+      reconstruir(() => pendentes.add(const SizedBox(height: 120)));
+      await tester.pumpAndSettle();
+
+      expect(distanciaDoFim(tester), lessThan(1));
     });
 
     Future<void> abrirTeclado(WidgetTester tester) async {

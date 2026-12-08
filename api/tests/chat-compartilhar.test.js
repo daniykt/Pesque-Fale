@@ -97,6 +97,7 @@ const mensagemEsperada = {
       fotoUrl: 'https://res.cloudinary.com/demo/image/upload/carlos.jpg',
     },
   },
+  imagem: null,
 };
 
 describe('POST /v1/chats/compartilhar', () => {

@@ -2,6 +2,7 @@ const pool = require('../../config/database');
 const { emitToUser } = require('../../config/socket-emitter');
 
 const TEXTO_PUBLICACAO_COMPARTILHADA = 'Compartilhou uma publicação';
+const TEXTO_IMAGEM = 'Enviou uma foto';
 
 const SELECT_MENSAGENS = `SELECT m.*,
   p.id AS publicacao_ref_id, p.imagem_url AS publicacao_imagem_url, p.descricao AS publicacao_descricao,
@@ -82,6 +83,9 @@ function formatMensagem(m) {
           },
         }
       : null,
+    imagem: m.imagem_url
+      ? { url: m.imagem_url, largura: m.imagem_largura, altura: m.imagem_altura }
+      : null,
   };
 }
 
@@ -127,6 +131,7 @@ async function emitirAvisosDaConversa(chatId, remetenteId, mensagemFormatada) {
 
 module.exports = {
   TEXTO_PUBLICACAO_COMPARTILHADA,
+  TEXTO_IMAGEM,
   SELECT_MENSAGENS,
   gerarChatId,
   outroParticipante,

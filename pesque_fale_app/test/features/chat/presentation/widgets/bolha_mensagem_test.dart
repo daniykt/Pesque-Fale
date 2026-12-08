@@ -6,6 +6,7 @@ import 'package:pesque_fale_app/core/theme/app_theme.dart';
 import 'package:pesque_fale_app/features/chat/domain/mensagem.dart';
 import 'package:pesque_fale_app/features/chat/presentation/widgets/bolha_mensagem.dart';
 import 'package:pesque_fale_app/features/chat/presentation/widgets/card_publicacao_compartilhada.dart';
+import 'package:pesque_fale_app/features/chat/presentation/widgets/foto_mensagem.dart';
 
 void main() {
   GoogleFonts.config.allowRuntimeFetching = false;
@@ -121,5 +122,34 @@ void main() {
 
     expect(find.text('Publicação indisponível'), findsOneWidget);
     expect(find.text('Compartilhou uma publicação'), findsNothing);
+  });
+
+  testWidgets('mensagem de foto mostra a foto no lugar do texto', (
+    tester,
+  ) async {
+    await montar(
+      tester,
+      mensagem: Mensagem(
+        id: 'm3',
+        chatId: 'u1_u2',
+        userId: 'eu',
+        nome: 'Ana',
+        texto: 'Enviou uma foto',
+        status: StatusMensagem.visto,
+        criadoEm: DateTime(2026, 12, 8, 9, 5),
+        tipo: TipoMensagem.imagem,
+        imagem: const ImagemMensagem(
+          url: 'https://res.cloudinary.com/demo/image/upload/chat/abc.jpg',
+          largura: 1200,
+          altura: 900,
+        ),
+      ),
+      ehMinha: true,
+    );
+
+    expect(find.byType(FotoMensagem), findsOneWidget);
+    expect(find.text('Enviou uma foto'), findsNothing);
+    expect(find.text('09:05'), findsOneWidget);
+    expect(find.byIcon(Icons.done_all), findsOneWidget);
   });
 }
