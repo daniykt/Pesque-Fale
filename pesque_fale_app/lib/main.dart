@@ -36,6 +36,9 @@ import 'features/chat/data/conversas_api_client.dart';
 import 'features/chat/data/conversas_repository.dart';
 import 'features/chat/data/conversas_repository_http.dart';
 import 'features/chat/data/conversas_repository_mock.dart';
+import 'features/chat/data/imagem_chat_repository.dart';
+import 'features/chat/data/imagem_chat_repository_http.dart';
+import 'features/chat/data/imagem_chat_repository_mock.dart';
 import 'features/chat/domain/conversa.dart';
 import 'features/chat/presentation/chat_page.dart';
 import 'features/chat/presentation/inbox_page.dart';
@@ -208,6 +211,15 @@ void main() {
           ),
         );
 
+  final ImagemChatRepository imagemChatRepository = AppConfig.useMock
+      ? ImagemChatRepositoryMock()
+      : ImagemChatRepositoryHttp(
+          apiClient: ConversasApiClient(
+            baseUrl: AppConfig.apiBaseUrl,
+            tokenStorage: tokenStorage,
+          ),
+        );
+
   final NotificacoesRepository notificacoesRepository = AppConfig.useMock
       ? NotificacoesRepositoryMock()
       : NotificacoesRepositoryHttp(
@@ -319,6 +331,7 @@ void main() {
         Provider<EventosRepository>.value(value: eventosRepository),
         Provider<ConversasRepository>.value(value: conversasRepository),
         Provider<CompartilharRepository>.value(value: compartilharRepository),
+        Provider<ImagemChatRepository>.value(value: imagemChatRepository),
         Provider<NotificacoesRepository>.value(value: notificacoesRepository),
         ChangeNotifierProxyProvider2<
           AuthProvider,

@@ -14,11 +14,13 @@ class ListaMensagens extends StatefulWidget {
     required this.mensagens,
     required this.usuarioLogadoId,
     required this.outroDigitando,
+    this.pendentes = const [],
   });
 
   final List<Mensagem> mensagens;
   final String usuarioLogadoId;
   final bool outroDigitando;
+  final List<Widget> pendentes;
 
   @override
   State<ListaMensagens> createState() => _ListaMensagensState();
@@ -36,12 +38,14 @@ class _ListaMensagensState extends State<ListaMensagens> {
   // no didUpdateWidget `oldWidget.mensagens` é o mesmo objeto que
   // `widget.mensagens`. A contagem anterior precisa ficar guardada aqui.
   int _qtdMensagens = 0;
+  int _qtdPendentes = 0;
   double? _alturaVisivel;
 
   @override
   void initState() {
     super.initState();
     _qtdMensagens = widget.mensagens.length;
+    _qtdPendentes = widget.pendentes.length;
     _controller.addListener(_atualizarPertoDoFim);
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _irParaFim(animado: false),
@@ -54,6 +58,13 @@ class _ListaMensagensState extends State<ListaMensagens> {
     final qtdAtual = widget.mensagens.length;
     final chegouMensagemNova = qtdAtual > _qtdMensagens;
     _qtdMensagens = qtdAtual;
+    final qtdPendentes = widget.pendentes.length;
+    final chegouPendente = qtdPendentes > _qtdPendentes;
+    _qtdPendentes = qtdPendentes;
+    if (chegouPendente) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _irParaFim());
+      return;
+    }
     if (!chegouMensagemNova) return;
 
     final ultimaEhMinha =
@@ -180,6 +191,8 @@ class _ListaMensagensState extends State<ListaMensagens> {
         ),
       );
     }
+
+    itens.addAll(widget.pendentes);
 
     if (widget.outroDigitando) {
       itens.add(const IndicadorDigitando());

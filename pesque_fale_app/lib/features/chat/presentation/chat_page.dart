@@ -4,10 +4,14 @@ import 'package:provider/provider.dart';
 import '../../../core/realtime/realtime_manager.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../data/imagem_chat_repository.dart';
 import '../domain/conversa.dart';
 import '../providers/chat_provider.dart';
+import '../providers/envio_imagem_provider.dart';
+import 'widgets/bolha_foto_pendente.dart';
 import 'widgets/chat_app_bar.dart';
 import 'widgets/erro_mutual_follow.dart';
+import 'widgets/escolher_foto_chat.dart';
 import 'widgets/input_mensagem.dart';
 import 'widgets/lista_mensagens.dart';
 import 'widgets/skeleton_mensagens.dart';
@@ -23,6 +27,7 @@ class ChatPage extends StatefulWidget {
 
 class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   late final ChatProvider _provider;
+  late final EnvioImagemProvider _envioImagem;
   bool _erroMostrado = false;
 
   @override
@@ -36,6 +41,11 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       usuarioLogadoId: context.read<AuthProvider>().usuario!.id,
       outroId: widget.conversa.outroId,
     )..iniciar();
+    _envioImagem = EnvioImagemProvider(
+      repository: context.read<ImagemChatRepository>(),
+      outroId: widget.conversa.outroId,
+      onEnviada: _provider.adicionarSeAusente,
+    );
   }
 
   @override
@@ -49,16 +59,26 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _envioImagem.dispose();
     _provider.dispose();
     super.dispose();
   }
 
+  Future<void> _escolherFoto() async {
+    final foto = await EscolherFotoChat.escolher(context);
+    if (foto == null || !mounted) return;
+    _envioImagem.enviar(foto.bytes, nomeArquivo: foto.nomeArquivo);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider.value(
-      value: _provider,
-      child: Consumer<ChatProvider>(
-        builder: (context, provider, _) {
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: _provider),
+        ChangeNotifierProvider.value(value: _envioImagem),
+      ],
+      child: Consumer2<ChatProvider, EnvioImagemProvider>(
+        builder: (context, provider, envio, _) {
           if (provider.status == StatusChat.semMutualFollow &&
               !_erroMostrado) {
             _erroMostrado = true;
@@ -86,11 +106,12 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                     (provider.status == StatusChat.conectando &&
                         provider.chatId != null))
                   const _BannerReconectando(),
-                Expanded(child: _buildConteudo(provider)),
+                Expanded(child: _buildConteudo(provider, envio)),
                 InputMensagem(
                   onEnviar: provider.enviarMensagem,
                   onDigitando: provider.notificarDigitando,
                   habilitado: provider.status == StatusChat.conectado,
+                  onFoto: _escolherFoto,
                 ),
               ],
             ),
@@ -100,18 +121,27 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     );
   }
 
-  Widget _buildConteudo(ChatProvider provider) {
+  Widget _buildConteudo(ChatProvider provider, EnvioImagemProvider envio) {
     // Só no load inicial: ressincronizando, a lista atual continua na tela.
     if (provider.status == StatusChat.conectando && provider.chatId == null) {
       return const SkeletonMensagens();
     }
-    if (provider.mensagens.isEmpty) {
+    if (provider.mensagens.isEmpty && envio.pendentes.isEmpty) {
       return _EstadoVazio(nomeOutro: widget.conversa.outroNome);
     }
     return ListaMensagens(
       mensagens: provider.mensagens,
       usuarioLogadoId: provider.usuarioLogadoId,
       outroDigitando: provider.outroDigitando,
+      pendentes: [
+        for (final pendente in envio.pendentes)
+          BolhaFotoPendente(
+            key: ValueKey('foto-pendente-${pendente.id}'),
+            pendente: pendente,
+            onTentarDeNovo: () => envio.tentarDeNovo(pendente),
+            onDescartar: () => envio.descartar(pendente),
+          ),
+      ],
     );
   }
 }

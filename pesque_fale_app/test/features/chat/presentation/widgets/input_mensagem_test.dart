@@ -13,15 +13,18 @@ void main() {
     required ValueChanged<String> onEnviar,
     required ValueChanged<String> onDigitando,
     bool habilitado = true,
+    VoidCallback? onFoto,
+    ThemeData? tema,
   }) {
     return tester.pumpWidget(
       MaterialApp(
-        theme: AppTheme.light,
+        theme: tema ?? AppTheme.light,
         home: Scaffold(
           body: InputMensagem(
             onEnviar: onEnviar,
             onDigitando: onDigitando,
             habilitado: habilitado,
+            onFoto: onFoto,
           ),
         ),
       ),
@@ -133,6 +136,69 @@ void main() {
       await montar(tester, onEnviar: (_) {}, onDigitando: (_) {});
 
       expect(opacidadeBotao(tester), 0.4);
+    });
+  });
+
+  group('foto', () {
+    final botaoFoto = find.byTooltip('Enviar foto');
+
+    testWidgets('sem onFoto não mostra o botão de foto', (tester) async {
+      await montar(tester, onEnviar: (_) {}, onDigitando: (_) {});
+
+      expect(botaoFoto, findsNothing);
+    });
+
+    testWidgets('habilitado, tocar no botão chama onFoto', (tester) async {
+      var toques = 0;
+      await montar(
+        tester,
+        onEnviar: (_) {},
+        onDigitando: (_) {},
+        onFoto: () => toques++,
+      );
+
+      await tester.tap(botaoFoto);
+      await tester.pump();
+
+      expect(toques, 1);
+      expect(find.byIcon(Icons.photo_camera_outlined), findsOneWidget);
+    });
+
+    testWidgets('desabilitado, o botão de foto não responde', (tester) async {
+      var toques = 0;
+      await montar(
+        tester,
+        onEnviar: (_) {},
+        onDigitando: (_) {},
+        habilitado: false,
+        onFoto: () => toques++,
+      );
+
+      await tester.tap(botaoFoto);
+      await tester.pump();
+
+      expect(toques, 0);
+      expect(
+        tester
+            .widget<IconButton>(
+              find.ancestor(of: botaoFoto, matching: find.byType(IconButton)),
+            )
+            .onPressed,
+        isNull,
+      );
+    });
+
+    testWidgets('funciona no tema escuro', (tester) async {
+      await montar(
+        tester,
+        onEnviar: (_) {},
+        onDigitando: (_) {},
+        onFoto: () {},
+        tema: AppTheme.dark,
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(botaoFoto, findsOneWidget);
     });
   });
 }

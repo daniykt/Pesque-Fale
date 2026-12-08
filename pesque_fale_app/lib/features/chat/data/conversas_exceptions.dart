@@ -30,3 +30,12 @@ class PublicacaoNaoEncontradaException extends ConversasException {
   const PublicacaoNaoEncontradaException()
     : super('Esta publicação não está mais disponível.');
 }
+
+class FotoGrandeDemaisException extends ConversasException {
+  const FotoGrandeDemaisException() : super('A foto deve ter no máximo 5 MB.');
+}
+
+class FormatoFotoNaoSuportadoException extends ConversasException {
+  const FormatoFotoNaoSuportadoException()
+    : super('Formato não suportado. Use JPG, PNG ou WebP.');
+}
