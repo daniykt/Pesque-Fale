@@ -1,6 +1,6 @@
 enum StatusMensagem { enviado, visto }
 
-enum TipoMensagem { texto, publicacao }
+enum TipoMensagem { texto, publicacao, imagem }
 
 class PublicacaoCompartilhada {
   const PublicacaoCompartilhada({
@@ -28,6 +28,31 @@ class PublicacaoCompartilhada {
   }
 }
 
+class ImagemMensagem {
+  const ImagemMensagem({required this.url, this.largura, this.altura});
+
+  final String url;
+  final int? largura;
+  final int? altura;
+
+  double? get proporcao {
+    final largura = this.largura;
+    final altura = this.altura;
+    if (largura == null || altura == null || largura <= 0 || altura <= 0) {
+      return null;
+    }
+    return largura / altura;
+  }
+
+  factory ImagemMensagem.fromJson(Map<String, dynamic> json) {
+    return ImagemMensagem(
+      url: json['url'] as String,
+      largura: (json['largura'] as num?)?.toInt(),
+      altura: (json['altura'] as num?)?.toInt(),
+    );
+  }
+}
+
 class Mensagem {
   const Mensagem({
     required this.id,
@@ -39,6 +64,7 @@ class Mensagem {
     required this.criadoEm,
     this.tipo = TipoMensagem.texto,
     this.publicacao,
+    this.imagem,
   });
 
   final String id;
@@ -50,6 +76,7 @@ class Mensagem {
   final DateTime criadoEm;
   final TipoMensagem tipo;
   final PublicacaoCompartilhada? publicacao;
+  final ImagemMensagem? imagem;
 
   Mensagem copyWith({StatusMensagem? status}) {
     return Mensagem(
@@ -62,14 +89,18 @@ class Mensagem {
       criadoEm: criadoEm,
       tipo: tipo,
       publicacao: publicacao,
+      imagem: imagem,
     );
   }
 
   factory Mensagem.fromJson(Map<String, dynamic> json) {
-    final tipo = json['tipo'] == 'publicacao'
-        ? TipoMensagem.publicacao
-        : TipoMensagem.texto;
+    final tipo = switch (json['tipo']) {
+      'publicacao' => TipoMensagem.publicacao,
+      'imagem' => TipoMensagem.imagem,
+      _ => TipoMensagem.texto,
+    };
     final publicacao = json['publicacao'];
+    final imagem = json['imagem'];
     return Mensagem(
       id: json['id'] as String,
       chatId: json['chatId'] as String,
@@ -85,6 +116,12 @@ class Mensagem {
           ? PublicacaoCompartilhada.fromJson(
               Map<String, dynamic>.from(publicacao),
             )
+          : null,
+      imagem:
+          tipo == TipoMensagem.imagem &&
+              imagem is Map &&
+              imagem['url'] is String
+          ? ImagemMensagem.fromJson(Map<String, dynamic>.from(imagem))
           : null,
     );
   }

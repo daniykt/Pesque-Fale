@@ -32,7 +32,11 @@ void main() {
       expect(mensagem.status, StatusMensagem.visto);
     });
 
-    Map<String, dynamic> json({Object? tipo, Object? publicacao}) => {
+    Map<String, dynamic> json({
+      Object? tipo,
+      Object? publicacao,
+      Object? imagem,
+    }) => {
       'id': 'm1',
       'chatId': 'u1_u2',
       'userId': 'u1',
@@ -42,7 +46,60 @@ void main() {
       'criadoEm': '2026-12-07T12:00:00Z',
       'tipo': ?tipo,
       'publicacao': ?publicacao,
+      'imagem': ?imagem,
     };
+
+    test('tipo imagem traz a url e as dimensões da foto', () {
+      final mensagem = Mensagem.fromJson(
+        json(
+          tipo: 'imagem',
+          imagem: {
+            'url': 'https://res.cloudinary.com/demo/image/upload/chat/abc.jpg',
+            'largura': 1200,
+            'altura': 900,
+          },
+        ),
+      );
+
+      expect(mensagem.tipo, TipoMensagem.imagem);
+      expect(mensagem.publicacao, isNull);
+      final imagem = mensagem.imagem!;
+      expect(
+        imagem.url,
+        'https://res.cloudinary.com/demo/image/upload/chat/abc.jpg',
+      );
+      expect(imagem.largura, 1200);
+      expect(imagem.altura, 900);
+      expect(imagem.proporcao, 1200 / 900);
+    });
+
+    test('imagem sem dimensões não tem proporção', () {
+      final mensagem = Mensagem.fromJson(
+        json(
+          tipo: 'imagem',
+          imagem: {'url': 'https://res.cloudinary.com/demo/image/upload/a.jpg'},
+        ),
+      );
+
+      expect(mensagem.imagem!.proporcao, isNull);
+    });
+
+    test('tipo imagem sem a url da foto fica com imagem null', () {
+      expect(Mensagem.fromJson(json(tipo: 'imagem')).imagem, isNull);
+      expect(
+        Mensagem.fromJson(json(tipo: 'imagem', imagem: {'largura': 10})).imagem,
+        isNull,
+      );
+    });
+
+    test('imagem em mensagem de outro tipo é ignorada', () {
+      final mensagem = Mensagem.fromJson(
+        json(tipo: 'texto', imagem: {'url': 'https://exemplo.com/a.jpg'}),
+      );
+
+      expect(mensagem.tipo, TipoMensagem.texto);
+      expect(mensagem.imagem, isNull);
+    });
 
     test(
       'JSON sem tipo nem publicacao (API ou mensagem antigas) vira texto',
@@ -152,6 +209,30 @@ void main() {
 
       expect(vista.tipo, TipoMensagem.publicacao);
       expect(vista.publicacao, same(publicacao));
+    });
+
+    test('preserva a imagem ao mudar o status', () {
+      const imagem = ImagemMensagem(
+        url: 'https://res.cloudinary.com/demo/image/upload/chat/abc.jpg',
+        largura: 1200,
+        altura: 900,
+      );
+      final foto = Mensagem(
+        id: 'm3',
+        chatId: 'u1_u2',
+        userId: 'u1',
+        nome: 'Ana',
+        texto: 'Enviou uma foto',
+        status: StatusMensagem.enviado,
+        criadoEm: DateTime(2026, 12, 8),
+        tipo: TipoMensagem.imagem,
+        imagem: imagem,
+      );
+
+      final vista = foto.copyWith(status: StatusMensagem.visto);
+
+      expect(vista.tipo, TipoMensagem.imagem);
+      expect(vista.imagem, same(imagem));
     });
   });
 }
