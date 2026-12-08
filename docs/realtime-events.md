@@ -51,11 +51,12 @@ Todo evento que leva mensagens (`historico`, `nova_mensagem` e `nova_conversa.ul
   "status": "enviado",
   "criadoEm": "ISO-8601",
   "tipo": "texto",
-  "publicacao": null
+  "publicacao": null,
+  "imagem": null
 }
 ```
 
-- `tipo`: `"texto"` ou `"publicacao"`. As mensagens anteriores à migration 009 são `"texto"`.
+- `tipo`: `"texto"`, `"publicacao"` ou `"imagem"`. As mensagens anteriores à migration 009 são `"texto"`.
 - `publicacao`: `null` nas mensagens de texto. Nas de tipo `"publicacao"`, traz a publicação compartilhada:
   ```json
   {
@@ -67,19 +68,31 @@ Todo evento que leva mensagens (`historico`, `nova_mensagem` e `nova_conversa.ul
   ```
   Se a publicação foi excluída depois do envio, `tipo` continua `"publicacao"` e `publicacao` vem `null`: o app mostra "Publicação indisponível".
 - Nas mensagens de tipo `"publicacao"`, o `texto` é `"Compartilhou uma publicação"`. É o que aparece na prévia da lista de conversas e o que o app antigo (v1.1.0), que não conhece os campos novos, mostra no balão.
-- **Introduzido em:** v1.2.3 (#335): campos `tipo` e `publicacao`.
+- `imagem`: `null` nos outros tipos. Nas de tipo `"imagem"`, traz a foto enviada pelo `POST /chats/imagem`:
+  ```json
+  {
+    "url": "https://res.cloudinary.com/.../chat/...",
+    "largura": 1200,
+    "altura": 900
+  }
+  ```
+  `largura` e `altura` são as da imagem guardada no Cloudinary (lado maior de até 1600 px) e servem para a bolha reservar o espaço antes de a foto carregar. A foto vai sem legenda.
+- Nas mensagens de tipo `"imagem"`, o `texto` é `"Enviou uma foto"`, com o mesmo papel do `"Compartilhou uma publicação"`: prévia na lista de conversas e balão no app antigo (v1.1.0 e v1.2.3).
+- Um app que receber um `tipo` que não conhece mostra o `texto` como mensagem comum.
+- A foto não passa pelo socket: o envio é sempre pelo `POST /chats/imagem` (multipart), e o socket só leva a mensagem já salva.
+- **Introduzido em:** v1.2.3 (#335): campos `tipo` e `publicacao`. v1.2.4 (#336): tipo `"imagem"` e campo `imagem`.
 
 ## Server → Client
 
 ### `nova_conversa`
 - **Room:** `user:<destinatarioId>` + `user:<remetenteId>`
-- **Quando:** primeira mensagem de um chat é enviada, pelo `enviar_mensagem` ou pelo `POST /chats/compartilhar`
+- **Quando:** primeira mensagem de um chat é enviada, pelo `enviar_mensagem`, pelo `POST /chats/compartilhar` ou pelo `POST /chats/imagem`
 - **Payload:**
   ```json
   {
     "conversaId": "uuidA_uuidB",
     "remetente": { "id": "...", "nome": "...", "username": "...", "fotoUrl": "..." },
-    "ultimaMensagem": { "id": "...", "chatId": "...", "userId": "...", "nome": "...", "texto": "...", "status": "enviado", "criadoEm": "...", "tipo": "texto", "publicacao": null }
+    "ultimaMensagem": { "id": "...", "chatId": "...", "userId": "...", "nome": "...", "texto": "...", "status": "enviado", "criadoEm": "...", "tipo": "texto", "publicacao": null, "imagem": null }
   }
   ```
 - **Consumidor no app:** `InboxProvider` (via `RealtimeManager`). No destinatário, a conversa entra no topo com `naoLidas: 1`. No remetente, o payload não traz os dados do destinatário, então o provider recarrega a lista pelo REST.
@@ -87,7 +100,7 @@ Todo evento que leva mensagens (`historico`, `nova_mensagem` e `nova_conversa.ul
 
 ### `nova_mensagem_em_conversa`
 - **Room:** `user:<destinatarioId>` + `user:<remetenteId>`
-- **Quando:** qualquer mensagem é enviada (incluindo a primeira), pelo `enviar_mensagem` ou pelo `POST /chats/compartilhar`. Na primeira, sai logo depois de `nova_conversa`. Numa publicação compartilhada, o `previewTexto` é `"Compartilhou uma publicação"`.
+- **Quando:** qualquer mensagem é enviada (incluindo a primeira), pelo `enviar_mensagem`, pelo `POST /chats/compartilhar` ou pelo `POST /chats/imagem`. Na primeira, sai logo depois de `nova_conversa`. Numa publicação compartilhada, o `previewTexto` é `"Compartilhou uma publicação"`; numa foto, `"Enviou uma foto"`.
 - **Payload:**
   ```json
   {
@@ -253,11 +266,11 @@ Logout e login não deixam listeners duplicados: o `FeedProvider` é global e as
 ### `nova_mensagem` (pré-existente)
 - **Room:**
   - `<chatId>`, quando a mensagem vem do `enviar_mensagem`;
-  - `user:<remetenteId>` + `user:<destinatarioId>`, quando vem do `POST /chats/compartilhar`. A rota REST não está no room da conversa; os rooms pessoais alcançam a tela aberta em qualquer dispositivo.
+  - `user:<remetenteId>` + `user:<destinatarioId>`, quando vem do `POST /chats/compartilhar` ou do `POST /chats/imagem`. A rota REST não está no room da conversa; os rooms pessoais alcançam a tela aberta em qualquer dispositivo.
 - **Quando:** mensagem enviada em um chat
 - **Payload:** objeto da mensagem completo (ver [Formato da mensagem](#formato-da-mensagem))
-- **Consumidor no app:** `ChatProvider` (tela de conversa aberta, via `RealtimeManager` desde a 9.6.4.1 (#215)). Descarta eventos cujo `chatId` não é o da conversa aberta: o socket global continua nos rooms de conversas abertas antes, e os rooms pessoais recebem mensagens de todas as conversas.
-- **Introduzido em:** fase anterior à epic #183. Envio pelo `POST /chats/compartilhar` em v1.2.3 (#335).
+- **Consumidor no app:** `ChatProvider` (tela de conversa aberta, via `RealtimeManager` desde a 9.6.4.1 (#215)). Descarta eventos cujo `chatId` não é o da conversa aberta: o socket global continua nos rooms de conversas abertas antes, e os rooms pessoais recebem mensagens de todas as conversas. Ignora uma mensagem cujo `id` já está na lista: no envio de foto, a resposta do `POST /chats/imagem` e o `nova_mensagem` trazem a mesma mensagem, e a que chegar primeiro entra.
+- **Introduzido em:** fase anterior à epic #183. Envio pelo `POST /chats/compartilhar` em v1.2.3 (#335) e pelo `POST /chats/imagem` em v1.2.4 (#336).
 
 ### `historico`, `mensagens_vistas`, `outro_digitando`, `outro_parou_digitando`
 Pré-existentes. Detalhes na seção 2.5 do `realtime-audit.md`. As mensagens do `historico` seguem o [Formato da mensagem](#formato-da-mensagem). Consumidos pelo `ChatProvider` via `RealtimeManager`: `mensagens_vistas` é filtrado pelo `chatId`; `outro_digitando`/`outro_parou_digitando` não trazem `chatId` e são filtrados pelo `userId` do outro participante.
