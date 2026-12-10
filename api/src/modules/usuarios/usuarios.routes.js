@@ -48,7 +48,8 @@ router.get('/', buscar);
  *       200:
  *         description: >-
  *           Dados do usuário autenticado. Diferente do perfil público
- *           (GET /usuarios/{id}), inclui o email do próprio usuário.
+ *           (GET /usuarios/{id}), inclui o email do próprio usuário e o
+ *           role (usuario ou admin; usuario quando a coluna ainda não existe).
  *       401:
  *         description: Token inválido
  */

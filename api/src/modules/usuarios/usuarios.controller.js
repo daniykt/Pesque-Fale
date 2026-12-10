@@ -23,7 +23,7 @@ async function responderPerfil(req, res, { incluirEmail }) {
     // Uma ida ao banco: souSeguidor e meSegue vêm na mesma query, a partir do
     // id de quem está vendo ($2). Sem login ou vendo o próprio perfil, os dois são null.
     const result = await pool.query(
-      `SELECT u.id, u.nome, u.email, u.username, u.foto_perfil, u.banner, u.bio, u.localizacao, u.onboarding_concluido, u.criado_em,
+      `SELECT u.id, u.nome, u.email, u.username, u.foto_perfil, u.banner, u.bio, u.localizacao, u.onboarding_concluido, u.criado_em,${incluirEmail ? " to_jsonb(u) ->> 'role' AS role," : ''}
         (SELECT COUNT(*) FROM usuario_seguidores WHERE seguido_id = u.id) AS seguidores,
         (SELECT COUNT(*) FROM usuario_seguidores WHERE seguidor_id = u.id) AS seguindo,
         CASE WHEN $2::uuid IS NULL OR $2::uuid = u.id THEN NULL
@@ -56,6 +56,7 @@ async function responderPerfil(req, res, { incluirEmail }) {
         souSeguidor: u.sou_seguidor ?? null,
         meSegue: u.me_segue ?? null,
         criadoEm: u.criado_em,
+        ...(incluirEmail ? { role: u.role ?? 'usuario' } : {}),
       },
     });
   } catch (err) {
