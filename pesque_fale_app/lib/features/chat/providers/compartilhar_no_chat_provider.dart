@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 
 import '../data/compartilhar_repository.dart';
-import '../domain/conversa.dart';
 
 class CompartilharNoChatProvider extends ChangeNotifier {
   CompartilharNoChatProvider({required this.repository});
@@ -15,15 +14,15 @@ class CompartilharNoChatProvider extends ChangeNotifier {
   bool get enviando => _enviandoPara != null;
 
   Future<bool> enviar({
-    required Conversa conversa,
+    required String outroId,
     required String publicacaoId,
   }) async {
     if (enviando) return false;
-    _enviandoPara = conversa.id;
+    _enviandoPara = outroId;
     notifyListeners();
     try {
       await repository.enviarPublicacao(
-        outroId: conversa.outroId,
+        outroId: outroId,
         publicacaoId: publicacaoId,
       );
       return true;

@@ -64,6 +64,80 @@ router.get('/', authMiddleware, async (req, res) => {
   }
 });
 
+const FROM_MUTUOS_SEM_CONVERSA = `
+  FROM usuario_seguidores eu_sigo
+  JOIN usuario_seguidores me_segue
+    ON me_segue.seguidor_id = eu_sigo.seguido_id AND me_segue.seguido_id = eu_sigo.seguidor_id
+  JOIN usuarios u ON u.id = eu_sigo.seguido_id
+  WHERE eu_sigo.seguidor_id = $1
+    AND NOT EXISTS (
+      SELECT 1 FROM chats c
+      JOIN mensagens m ON m.chat_id = c.id
+      WHERE (c.participante_a = $1 AND c.participante_b = u.id)
+         OR (c.participante_a = u.id AND c.participante_b = $1)
+    )`;
+
+/**
+ * @swagger
+ * /chats/mutuos-sem-conversa:
+ *   get:
+ *     summary: Listar seguidores mútuos sem conversa
+ *     description: >
+ *       Pessoas que o usuário autenticado segue e que o seguem de volta, sem nenhum chat com mensagem
+ *       entre os dois. Quem só tem um chat vazio (aberto e nunca usado) aparece. Ordem alfabética por nome.
+ *     tags: [Chat]
+ *     parameters:
+ *       - in: query
+ *         name: pagina
+ *         schema:
+ *           type: integer
+ *           default: 1
+ *       - in: query
+ *         name: porPagina
+ *         schema:
+ *           type: integer
+ *           default: 20
+ *           maximum: 100
+ *     responses:
+ *       200:
+ *         description: >
+ *           Lista paginada: { data: [{ id, nome, username, fotoPerfil }], meta: { total, pagina, porPagina } }
+ *       401:
+ *         description: Token ausente ou inválido
+ */
+router.get('/mutuos-sem-conversa', authMiddleware, async (req, res) => {
+  const usuarioId = req.usuario.id;
+  const pagina = Math.max(1, parseInt(req.query.pagina) || 1);
+  const porPagina = Math.min(100, Math.max(1, parseInt(req.query.porPagina) || 20));
+  const offset = (pagina - 1) * porPagina;
+
+  try {
+    const [result, total] = await Promise.all([
+      pool.query(
+        `SELECT u.id, u.nome, u.username, u.foto_perfil
+         ${FROM_MUTUOS_SEM_CONVERSA}
+         ORDER BY u.nome ASC, u.id ASC
+         LIMIT $2 OFFSET $3`,
+        [usuarioId, porPagina, offset]
+      ),
+      pool.query(`SELECT COUNT(*) ${FROM_MUTUOS_SEM_CONVERSA}`, [usuarioId]),
+    ]);
+
+    return res.json({
+      data: result.rows.map(u => ({
+        id: u.id,
+        nome: u.nome,
+        username: u.username,
+        fotoPerfil: u.foto_perfil,
+      })),
+      meta: { total: parseInt(total.rows[0].count), pagina, porPagina },
+    });
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Erro interno no servidor.' });
+  }
+});
+
 /**
  * @swagger
  * /chats/{chatId}/mensagens:

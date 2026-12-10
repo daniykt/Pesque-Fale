@@ -6,11 +6,13 @@ import 'package:provider/provider.dart';
 import 'package:pesque_fale_app/core/theme/app_theme.dart';
 import 'package:pesque_fale_app/features/auth/providers/auth_provider.dart';
 import 'package:pesque_fale_app/features/chat/data/compartilhar_repository.dart';
+import 'package:pesque_fale_app/features/chat/data/mutuos_repository.dart';
 import 'package:pesque_fale_app/features/chat/providers/inbox_provider.dart';
 import 'package:pesque_fale_app/features/feed/domain/publicacao.dart';
 import 'package:pesque_fale_app/features/feed/presentation/widgets/compartilhar_sheet.dart';
 
 import '../../../chat/support/fakes_compartilhar.dart';
+import '../../../chat/support/fakes_mutuos.dart';
 import '../../../perfil/support/fakes_perfil_detalhe.dart';
 
 Publicacao _publicacao({String? descricao = 'Tucunaré na represa'}) =>
@@ -60,6 +62,7 @@ void main() {
           Provider<CompartilharRepository>.value(
             value: FakeCompartilharRepository(),
           ),
+          Provider<MutuosRepository>.value(value: FakeMutuosRepository()),
         ],
         child: MaterialApp(
           theme: tema ?? AppTheme.light,

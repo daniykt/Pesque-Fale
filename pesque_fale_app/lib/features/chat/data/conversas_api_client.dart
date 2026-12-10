@@ -24,6 +24,15 @@ class ConversasApiClient {
 
   Future<Map<String, dynamic>> listar() => _request('GET', '/chats');
 
+  Future<Map<String, dynamic>> listarMutuosSemConversa({
+    required int pagina,
+    required int porPagina,
+  }) => _request(
+    'GET',
+    '/chats/mutuos-sem-conversa',
+    queryParams: {'pagina': '$pagina', 'porPagina': '$porPagina'},
+  );
+
   Future<Map<String, dynamic>> compartilhar({
     required String outroId,
     required String publicacaoId,
