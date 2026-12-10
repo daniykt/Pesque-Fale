@@ -8,6 +8,7 @@ import 'package:pesque_fale_app/core/servidor/servidor_status_provider.dart';
 import 'package:pesque_fale_app/core/theme/app_theme.dart';
 import 'package:pesque_fale_app/features/auth/data/auth_api_client.dart';
 import 'package:pesque_fale_app/features/auth/data/auth_repository.dart';
+import 'package:pesque_fale_app/features/auth/data/renovador_sessao.dart';
 import 'package:pesque_fale_app/features/auth/data/sessao_repository.dart';
 import 'package:pesque_fale_app/features/auth/data/sessao_repository_http.dart';
 import 'package:pesque_fale_app/features/auth/domain/auth_result.dart';
@@ -157,14 +158,16 @@ void main() {
     tester,
   ) async {
     final storage = FakeTokenStorage('token-salvo');
+    final apiClient = AuthApiClient(
+      baseUrl: 'http://test.local/v1',
+      client: MockClient((_) async => throw http.ClientException('off')),
+    );
     await montar(
       tester,
       SessaoRepositoryHttp(
-        apiClient: AuthApiClient(
-          baseUrl: 'http://test.local/v1',
-          client: MockClient((_) async => throw http.ClientException('off')),
-        ),
+        apiClient: apiClient,
         tokenStorage: storage,
+        renovador: RenovadorSessao(apiClient: apiClient, tokenStorage: storage),
       ),
     );
 

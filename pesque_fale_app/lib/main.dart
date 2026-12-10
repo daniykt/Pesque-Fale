@@ -128,16 +128,17 @@ void main() {
           tokenStorage: tokenStorage,
         );
 
-  final SessaoRepository sessaoRepository = AppConfig.useMock
+  final RenovadorSessao? renovador = AppConfig.useMock
+      ? null
+      : RenovadorSessao(apiClient: authApiClient, tokenStorage: tokenStorage);
+
+  final SessaoRepository sessaoRepository = renovador == null
       ? SessaoRepositoryMock(tokenStorage: tokenStorage)
       : SessaoRepositoryHttp(
           apiClient: authApiClient,
           tokenStorage: tokenStorage,
+          renovador: renovador,
         );
-
-  final RenovadorSessao? renovador = AppConfig.useMock
-      ? null
-      : RenovadorSessao(apiClient: authApiClient, tokenStorage: tokenStorage);
 
   final PerfilRepository perfilRepository = AppConfig.useMock
       ? PerfilRepositoryMock()
