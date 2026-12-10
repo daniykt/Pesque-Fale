@@ -32,6 +32,7 @@ class AuthRepositoryMock implements AuthRepository {
 
     final result = AuthResult(
       accessToken: 'mock_access_token',
+      refreshToken: 'mock_refresh_token',
       usuario: Usuario(
         id: 'mock-id',
         nome: nome,
@@ -39,7 +40,10 @@ class AuthRepositoryMock implements AuthRepository {
         onboardingConcluido: false,
       ),
     );
-    await tokenStorage.saveToken(result.accessToken);
+    await tokenStorage.saveTokens(
+      accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
+    );
     return result;
   }
 
@@ -56,6 +60,7 @@ class AuthRepositoryMock implements AuthRepository {
 
     final result = AuthResult(
       accessToken: 'mock_access_token',
+      refreshToken: 'mock_refresh_token',
       usuario: Usuario(
         id: 'mock-id',
         nome: 'Usuário Mock',
@@ -63,10 +68,13 @@ class AuthRepositoryMock implements AuthRepository {
         onboardingConcluido: false,
       ),
     );
-    await tokenStorage.saveToken(result.accessToken);
+    await tokenStorage.saveTokens(
+      accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
+    );
     return result;
   }
 
   @override
-  Future<void> logout() => tokenStorage.clearToken();
+  Future<void> logout() => tokenStorage.clearTokens();
 }
