@@ -9,16 +9,21 @@ import '../../../../shared/widgets/app_snackbar.dart';
 import '../../../../shared/widgets/confirmacao_sheet.dart';
 import '../../data/compartilhar_repository.dart';
 import '../../data/conversas_exceptions.dart';
-import '../../domain/conversa.dart';
+import '../../data/mutuos_repository.dart';
 import '../../providers/compartilhar_no_chat_provider.dart';
 import '../../providers/inbox_provider.dart';
+import '../../providers/mutuos_sem_conversa_provider.dart';
 
 typedef ResultadoEnvio = ({bool enviou, String mensagem});
+
+enum _EstadoSecao { carregando, erro, vazia, comItens }
 
 class EnviarNoChatSheet extends StatelessWidget {
   const EnviarNoChatSheet({super.key, required this.publicacaoId});
 
   final String publicacaoId;
+
+  static const double _thresholdCarregarMais = 300;
 
   static Future<void> show(
     BuildContext context, {
@@ -26,6 +31,7 @@ class EnviarNoChatSheet extends StatelessWidget {
   }) async {
     final inbox = context.read<InboxProvider>();
     final repository = context.read<CompartilharRepository>();
+    final mutuosRepository = context.read<MutuosRepository>();
     if (inbox.status == StatusInbox.erro) inbox.carregar();
 
     final resultado = await showModalBottomSheet<ResultadoEnvio>(
@@ -40,6 +46,11 @@ class EnviarNoChatSheet extends StatelessWidget {
           ChangeNotifierProvider<CompartilharNoChatProvider>(
             create: (_) => CompartilharNoChatProvider(repository: repository),
           ),
+          ChangeNotifierProvider<MutuosSemConversaProvider>(
+            create: (_) =>
+                MutuosSemConversaProvider(repository: mutuosRepository)
+                  ..carregarInicial(),
+          ),
         ],
         child: EnviarNoChatSheet(publicacaoId: publicacaoId),
       ),
@@ -53,12 +64,16 @@ class EnviarNoChatSheet extends StatelessWidget {
     }
   }
 
-  Future<void> _escolher(BuildContext context, Conversa conversa) async {
+  Future<void> _escolher(
+    BuildContext context, {
+    required String outroId,
+    required String nome,
+  }) async {
     final envio = context.read<CompartilharNoChatProvider>();
     final navigator = Navigator.of(context);
     final confirmou = await ConfirmacaoSheet.show(
       context,
-      titulo: 'Enviar para ${conversa.outroNome}?',
+      titulo: 'Enviar para $nome?',
       mensagem: 'A publicação vai aparecer na conversa de vocês.',
       confirmar: 'Enviar',
       iconeConfirmar: Icons.send,
@@ -70,14 +85,11 @@ class EnviarNoChatSheet extends StatelessWidget {
     ResultadoEnvio resultado;
     try {
       final enviou = await envio.enviar(
-        outroId: conversa.outroId,
+        outroId: outroId,
         publicacaoId: publicacaoId,
       );
       if (!enviou) return;
-      resultado = (
-        enviou: true,
-        mensagem: 'Enviada para ${conversa.outroNome}',
-      );
+      resultado = (enviou: true, mensagem: 'Enviada para $nome');
     } on ConversasException catch (e) {
       resultado = (enviou: false, mensagem: e.message);
     } catch (_) {
@@ -89,57 +101,131 @@ class EnviarNoChatSheet extends StatelessWidget {
     if (navigator.mounted) navigator.pop(resultado);
   }
 
+  bool _aoRolar(ScrollNotification notificacao, MutuosSemConversaProvider m) {
+    final metricas = notificacao.metrics;
+    if (m.hasMore &&
+        !m.falhouCarregarMais &&
+        metricas.pixels >= metricas.maxScrollExtent - _thresholdCarregarMais) {
+      m.carregarMais();
+    }
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).extension<AppColors>()!;
     final textos = Theme.of(context).textTheme;
     final inbox = context.watch<InboxProvider>();
     final envio = context.watch<CompartilharNoChatProvider>();
+    final mutuosProvider = context.watch<MutuosSemConversaProvider>();
+
     final conversas = inbox.conversasInternas
         .where((c) => c.temMensagem)
         .toList();
+    final idsComConversa = conversas.map((c) => c.outroId).toSet();
+    final mutuos = mutuosProvider.itens
+        .where((m) => !idsComConversa.contains(m.id))
+        .toList();
+
+    final estadoConversas = conversas.isNotEmpty
+        ? _EstadoSecao.comItens
+        : switch (inbox.status) {
+            StatusInbox.carregando => _EstadoSecao.carregando,
+            StatusInbox.erro => _EstadoSecao.erro,
+            StatusInbox.carregado => _EstadoSecao.vazia,
+          };
+    final estadoMutuos = switch (mutuosProvider.status) {
+      StatusMutuos.carregando => _EstadoSecao.carregando,
+      StatusMutuos.erro => _EstadoSecao.erro,
+      StatusMutuos.carregado =>
+        mutuos.isNotEmpty ? _EstadoSecao.comItens : _EstadoSecao.vazia,
+    };
+
+    VoidCallback? aoTocar(String outroId, String nome) => envio.enviando
+        ? null
+        : () => _escolher(context, outroId: outroId, nome: nome);
 
     final Widget conteudo;
-    if (conversas.isEmpty && inbox.status == StatusInbox.carregando) {
-      conteudo = Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Center(
-          child: CircularProgressIndicator(color: colors.primaryAccent),
-        ),
-      );
-    } else if (conversas.isEmpty && inbox.status == StatusInbox.erro) {
-      conteudo = _Aviso(
-        icone: Icons.wifi_off,
-        titulo: 'Não foi possível carregar suas conversas.',
-        acao: TextButton(
-          onPressed: inbox.carregar,
-          child: Text(
-            'Tentar de novo',
-            style: TextStyle(color: colors.primaryAccent),
-          ),
-        ),
-      );
-    } else if (conversas.isEmpty) {
+    if (estadoConversas == _EstadoSecao.carregando &&
+        estadoMutuos == _EstadoSecao.carregando) {
+      conteudo = const _Carregando();
+    } else if (estadoConversas == _EstadoSecao.vazia &&
+        estadoMutuos == _EstadoSecao.vazia) {
       conteudo = const _Aviso(
         icone: Icons.chat_bubble_outline,
         titulo: 'Nenhuma conversa ainda',
         texto:
-            'Você pode enviar para quem já conversa com você. '
+            'Você pode enviar para quem você segue e também segue você. '
             'Para conversar, vocês dois precisam se seguir.',
       );
     } else {
-      conteudo = ListView.builder(
-        shrinkWrap: true,
-        itemCount: conversas.length,
-        itemBuilder: (context, i) {
-          final conversa = conversas[i];
-          return _ItemDestino(
-            key: ValueKey(conversa.id),
-            conversa: conversa,
-            enviando: envio.enviandoPara == conversa.outroId,
-            onTap: envio.enviando ? null : () => _escolher(context, conversa),
-          );
+      final mostrarCabecalhos =
+          estadoConversas != _EstadoSecao.vazia &&
+          estadoMutuos != _EstadoSecao.vazia;
+      final itens = <Widget>[
+        if (mostrarCabecalhos) const _Cabecalho('Conversas'),
+        ...switch (estadoConversas) {
+          _EstadoSecao.carregando => [const _Carregando()],
+          _EstadoSecao.erro => [
+            _Aviso(
+              icone: Icons.wifi_off,
+              titulo: 'Não foi possível carregar suas conversas.',
+              acao: _BotaoTentarDeNovo(onPressed: inbox.carregar),
+            ),
+          ],
+          _EstadoSecao.vazia => const <Widget>[],
+          _EstadoSecao.comItens => [
+            for (final conversa in conversas)
+              _ItemDestino(
+                key: ValueKey('conversa-${conversa.id}'),
+                nome: conversa.outroNome,
+                username: conversa.outroUsername,
+                foto: conversa.outroFoto,
+                enviando: envio.enviandoPara == conversa.outroId,
+                onTap: aoTocar(conversa.outroId, conversa.outroNome),
+              ),
+          ],
         },
+        if (mostrarCabecalhos) const _Cabecalho('Seguidores mútuos'),
+        ...switch (estadoMutuos) {
+          _EstadoSecao.carregando => [const _Carregando()],
+          _EstadoSecao.erro => [
+            _Aviso(
+              icone: Icons.wifi_off,
+              titulo: 'Não foi possível carregar seus seguidores mútuos.',
+              acao: _BotaoTentarDeNovo(
+                onPressed: mutuosProvider.carregarInicial,
+              ),
+            ),
+          ],
+          _EstadoSecao.vazia => const <Widget>[],
+          _EstadoSecao.comItens => [
+            for (final mutuo in mutuos)
+              _ItemDestino(
+                key: ValueKey('mutuo-${mutuo.id}'),
+                nome: mutuo.nome,
+                username: mutuo.username,
+                foto: mutuo.fotoPerfil,
+                enviando: envio.enviandoPara == mutuo.id,
+                onTap: aoTocar(mutuo.id, mutuo.nome),
+              ),
+            if (mutuosProvider.carregandoMais) const _Carregando(),
+            if (mutuosProvider.falhouCarregarMais)
+              Center(
+                child: _BotaoTentarDeNovo(
+                  onPressed: mutuosProvider.carregarMais,
+                ),
+              ),
+          ],
+        },
+      ];
+      conteudo = NotificationListener<ScrollNotification>(
+        onNotification: (n) => _aoRolar(n, mutuosProvider),
+        child: ListView.builder(
+          shrinkWrap: true,
+          itemCount: itens.length,
+          itemBuilder: (_, i) => itens[i],
+        ),
       );
     }
 
@@ -176,22 +262,93 @@ class EnviarNoChatSheet extends StatelessWidget {
   }
 }
 
+class _Cabecalho extends StatelessWidget {
+  const _Cabecalho(this.texto);
+
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<AppColors>()!;
+    final textos = Theme.of(context).textTheme;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.xs,
+      ),
+      child: Semantics(
+        header: true,
+        child: Text(
+          texto,
+          style: textos.titleSmall?.copyWith(
+            fontWeight: FontWeight.bold,
+            color: colors.textSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Carregando extends StatelessWidget {
+  const _Carregando();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<AppColors>()!;
+
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Center(
+        child: CircularProgressIndicator(color: colors.primaryAccent),
+      ),
+    );
+  }
+}
+
+class _BotaoTentarDeNovo extends StatelessWidget {
+  const _BotaoTentarDeNovo({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<AppColors>()!;
+
+    return TextButton(
+      onPressed: onPressed,
+      child: Text(
+        'Tentar de novo',
+        style: TextStyle(color: colors.primaryAccent),
+      ),
+    );
+  }
+}
+
 class _ItemDestino extends StatelessWidget {
   const _ItemDestino({
     super.key,
-    required this.conversa,
+    required this.nome,
+    required this.username,
+    required this.foto,
     required this.enviando,
     required this.onTap,
   });
 
-  final Conversa conversa;
+  final String nome;
+  final String? username;
+  final String? foto;
   final bool enviando;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).extension<AppColors>()!;
-    final foto = CloudinaryUrl.avatar(conversa.outroFoto, tamanho: 96);
+    final foto = CloudinaryUrl.avatar(this.foto, tamanho: 96);
+    final username = this.username;
 
     return ListTile(
       enabled: onTap != null,
@@ -207,17 +364,19 @@ class _ItemDestino extends StatelessWidget {
             : null,
       ),
       title: Text(
-        conversa.outroNome,
+        nome,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(color: colors.textPrimary),
       ),
-      subtitle: Text(
-        '@${conversa.outroUsername}',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(color: colors.textSecondary),
-      ),
+      subtitle: username == null
+          ? null
+          : Text(
+              '@$username',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: colors.textSecondary),
+            ),
       trailing: enviando
           ? SizedBox.square(
               dimension: 24,
