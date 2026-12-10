@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
+import '../../auth/data/cliente_autenticado.dart';
 import '../../auth/data/token_storage.dart';
 import 'conversas_exceptions.dart';
 
@@ -13,11 +14,13 @@ class ConversasApiClient {
   ConversasApiClient({
     required this.baseUrl,
     required this.tokenStorage,
+    this.clienteAutenticado,
     http.Client? client,
   }) : _client = client ?? http.Client();
 
   final String baseUrl;
   final TokenStorage tokenStorage;
+  final ClienteAutenticado? clienteAutenticado;
   final http.Client _client;
 
   static const _timeout = Duration(seconds: 30);
@@ -46,23 +49,23 @@ class ConversasApiClient {
     required String outroId,
     required Uint8List bytes,
     required String nomeArquivo,
-  }) async {
-    final token = await tokenStorage.readToken();
-    final request =
-        http.MultipartRequest('POST', Uri.parse('$baseUrl/chats/imagem'))
-          ..headers.addAll({
-            if (token != null) 'Authorization': 'Bearer $token',
-          })
-          ..fields['outroId'] = outroId
-          ..files.add(
-            http.MultipartFile.fromBytes(
-              'imagem',
-              bytes,
-              filename: nomeArquivo,
-              contentType: _tipoDaImagem(nomeArquivo),
+  }) {
+    return _enviar(
+      (token) =>
+          http.MultipartRequest('POST', Uri.parse('$baseUrl/chats/imagem'))
+            ..headers.addAll({
+              if (token != null) 'Authorization': 'Bearer $token',
+            })
+            ..fields['outroId'] = outroId
+            ..files.add(
+              http.MultipartFile.fromBytes(
+                'imagem',
+                bytes,
+                filename: nomeArquivo,
+                contentType: _tipoDaImagem(nomeArquivo),
+              ),
             ),
-          );
-    return _enviar(request);
+    );
   }
 
   MediaType _tipoDaImagem(String nomeArquivo) =>
@@ -77,25 +80,35 @@ class ConversasApiClient {
     String path, {
     Map<String, String>? queryParams,
     Map<String, dynamic>? body,
-  }) async {
-    final token = await tokenStorage.readToken();
+  }) {
     final uri = Uri.parse(
       '$baseUrl$path',
     ).replace(queryParameters: queryParams);
-    final request = http.Request(method, uri)
-      ..headers.addAll({
-        'Content-Type': 'application/json',
-        if (token != null) 'Authorization': 'Bearer $token',
-      });
-    if (body != null) request.body = jsonEncode(body);
-    return _enviar(request);
+    return _enviar((token) {
+      final request = http.Request(method, uri)
+        ..headers.addAll({
+          'Content-Type': 'application/json',
+          if (token != null) 'Authorization': 'Bearer $token',
+        });
+      if (body != null) request.body = jsonEncode(body);
+      return request;
+    });
   }
 
-  Future<Map<String, dynamic>> _enviar(http.BaseRequest request) async {
+  Future<Map<String, dynamic>> _enviar(
+    http.BaseRequest Function(String? token) montar,
+  ) async {
+    Future<http.Response> tentar(String? token) async {
+      final streamed = await _client.send(montar(token)).timeout(_timeout);
+      return http.Response.fromStream(streamed);
+    }
+
     http.Response response;
     try {
-      final streamed = await _client.send(request).timeout(_timeout);
-      response = await http.Response.fromStream(streamed);
+      final cliente = clienteAutenticado;
+      response = cliente == null
+          ? await tentar(await tokenStorage.readToken())
+          : await cliente.enviar(tentar);
     } on TimeoutException {
       throw const NetworkException();
     } on SocketException {

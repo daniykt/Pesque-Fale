@@ -20,6 +20,7 @@ import 'features/auth/data/auth_api_client.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/auth/data/auth_repository_http.dart';
 import 'features/auth/data/auth_repository_mock.dart';
+import 'features/auth/data/cliente_autenticado.dart';
 import 'features/auth/data/renovador_sessao.dart';
 import 'features/auth/data/sessao_repository.dart';
 import 'features/auth/data/sessao_repository_http.dart';
@@ -132,6 +133,10 @@ void main() {
       ? null
       : RenovadorSessao(apiClient: authApiClient, tokenStorage: tokenStorage);
 
+  final ClienteAutenticado? clienteAutenticado = renovador == null
+      ? null
+      : ClienteAutenticado(renovador: renovador);
+
   final SessaoRepository sessaoRepository = renovador == null
       ? SessaoRepositoryMock(tokenStorage: tokenStorage)
       : SessaoRepositoryHttp(
@@ -209,6 +214,7 @@ void main() {
           apiClient: ConversasApiClient(
             baseUrl: AppConfig.apiBaseUrl,
             tokenStorage: tokenStorage,
+            clienteAutenticado: clienteAutenticado,
           ),
         );
 
@@ -218,6 +224,7 @@ void main() {
           apiClient: ConversasApiClient(
             baseUrl: AppConfig.apiBaseUrl,
             tokenStorage: tokenStorage,
+            clienteAutenticado: clienteAutenticado,
           ),
         );
 
@@ -227,6 +234,7 @@ void main() {
           apiClient: ConversasApiClient(
             baseUrl: AppConfig.apiBaseUrl,
             tokenStorage: tokenStorage,
+            clienteAutenticado: clienteAutenticado,
           ),
         );
 
@@ -236,6 +244,7 @@ void main() {
           apiClient: ConversasApiClient(
             baseUrl: AppConfig.apiBaseUrl,
             tokenStorage: tokenStorage,
+            clienteAutenticado: clienteAutenticado,
           ),
         );
 
@@ -245,6 +254,7 @@ void main() {
           apiClient: NotificacoesApiClient(
             baseUrl: AppConfig.apiBaseUrl,
             tokenStorage: tokenStorage,
+            clienteAutenticado: clienteAutenticado,
           ),
         );
 
