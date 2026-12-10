@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -6,6 +7,8 @@ import 'package:http/testing.dart';
 import 'package:pesque_fale_app/features/auth/data/token_storage.dart';
 import 'package:pesque_fale_app/features/perfil/data/perfil_api_client.dart';
 import 'package:pesque_fale_app/features/perfil/data/perfil_exceptions.dart';
+
+import '../../auth/support/sessao_autenticada_falsa.dart';
 
 class _FakeTokenStorage extends TokenStorage {
   @override
@@ -69,4 +72,43 @@ void main() {
       );
     });
   });
+
+  test(
+    '401 renova a sessão e monta o upload da foto de novo na repetição',
+    () async {
+      final sessao = SessaoAutenticadaFalsa();
+      final api = PerfilApiClient(
+        baseUrl: _baseUrl,
+        tokenStorage: sessao.storage,
+        clienteAutenticado: sessao.clienteAutenticado,
+        client: sessao.servidor(
+          () => http.Response(
+            jsonEncode({
+              'data': {'fotoPerfil': 'https://img/eu.png'},
+            }),
+            200,
+          ),
+        ),
+      );
+
+      final url = await api.atualizarFoto(
+        Uint8List.fromList([1, 2, 3]),
+        filename: 'eu.png',
+        mimeType: 'image/png',
+      );
+
+      expect(url, 'https://img/eu.png');
+      expect(sessao.autorizacoes, [
+        'Bearer acesso-velho',
+        'Bearer acesso-novo',
+      ]);
+      for (final r in sessao.requisicoes) {
+        expect(r.url.path, '/v1/usuarios/me/foto');
+        expect(r.headers['content-type'], startsWith('multipart/form-data'));
+        expect(r.body, contains('name="foto"; filename="eu.png"'));
+        expect(r.body, contains('image/png'));
+      }
+      expect(sessao.api.refreshEnviados, ['refresh-velho']);
+    },
+  );
 }

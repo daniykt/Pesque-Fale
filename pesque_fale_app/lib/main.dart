@@ -151,6 +151,7 @@ void main() {
           apiClient: PerfilApiClient(
             baseUrl: AppConfig.apiBaseUrl,
             tokenStorage: tokenStorage,
+            clienteAutenticado: clienteAutenticado,
           ),
         );
 
@@ -160,6 +161,7 @@ void main() {
           apiClient: PontosApiClient(
             baseUrl: AppConfig.apiBaseUrl,
             tokenStorage: tokenStorage,
+            clienteAutenticado: clienteAutenticado,
           ),
         );
 
@@ -169,6 +171,7 @@ void main() {
           apiClient: AvaliacoesApiClient(
             baseUrl: AppConfig.apiBaseUrl,
             tokenStorage: tokenStorage,
+            clienteAutenticado: clienteAutenticado,
           ),
         );
 
@@ -279,6 +282,7 @@ void main() {
           apiClient: AssistenteApiClient(
             baseUrl: AppConfig.apiBaseUrl,
             tokenStorage: tokenStorage,
+            clienteAutenticado: clienteAutenticado,
           ),
         );
 
@@ -345,6 +349,7 @@ void main() {
           update: (ctx, auth, realtime, previous) =>
               previous!..rebindAuth(auth),
         ),
+        Provider<ClienteAutenticado?>.value(value: clienteAutenticado),
         Provider<PontosRepository>.value(value: pontosRepository),
         ChangeNotifierProvider<ClimaProvider>(
           create: (_) => ClimaProvider(
