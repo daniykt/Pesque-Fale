@@ -178,6 +178,7 @@ void main() {
           apiClient: PublicacoesApiClient(
             baseUrl: AppConfig.apiBaseUrl,
             tokenStorage: tokenStorage,
+            clienteAutenticado: clienteAutenticado,
           ),
         );
 
@@ -187,6 +188,7 @@ void main() {
           apiClient: CurtidasApiClient(
             baseUrl: AppConfig.apiBaseUrl,
             tokenStorage: tokenStorage,
+            clienteAutenticado: clienteAutenticado,
           ),
         );
 
@@ -196,6 +198,7 @@ void main() {
           apiClient: ComentariosApiClient(
             baseUrl: AppConfig.apiBaseUrl,
             tokenStorage: tokenStorage,
+            clienteAutenticado: clienteAutenticado,
           ),
         );
 
@@ -205,6 +208,7 @@ void main() {
           apiClient: EventosApiClient(
             baseUrl: AppConfig.apiBaseUrl,
             tokenStorage: tokenStorage,
+            clienteAutenticado: clienteAutenticado,
           ),
         );
 
@@ -265,6 +269,7 @@ void main() {
           apiClient: UploadPublicacaoImagemApiClient(
             baseUrl: AppConfig.apiBaseUrl,
             tokenStorage: tokenStorage,
+            clienteAutenticado: clienteAutenticado,
           ),
         );
 
