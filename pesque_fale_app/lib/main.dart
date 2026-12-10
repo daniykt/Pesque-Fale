@@ -20,6 +20,7 @@ import 'features/auth/data/auth_api_client.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/auth/data/auth_repository_http.dart';
 import 'features/auth/data/auth_repository_mock.dart';
+import 'features/auth/data/renovador_sessao.dart';
 import 'features/auth/data/sessao_repository.dart';
 import 'features/auth/data/sessao_repository_http.dart';
 import 'features/auth/data/sessao_repository_mock.dart';
@@ -28,6 +29,7 @@ import 'features/auth/presentation/abrindo/abrindo_page.dart';
 import 'features/auth/presentation/cadastro/cadastro_page.dart';
 import 'features/auth/presentation/entrando/entrando_page.dart';
 import 'features/auth/presentation/login/login_page.dart';
+import 'features/auth/presentation/widgets/ouvinte_sessao_expirada.dart';
 import 'features/auth/providers/auth_provider.dart';
 import 'features/chat/data/compartilhar_repository.dart';
 import 'features/chat/data/compartilhar_repository_http.dart';
@@ -132,6 +134,10 @@ void main() {
           apiClient: authApiClient,
           tokenStorage: tokenStorage,
         );
+
+  final RenovadorSessao? renovador = AppConfig.useMock
+      ? null
+      : RenovadorSessao(apiClient: authApiClient, tokenStorage: tokenStorage);
 
   final PerfilRepository perfilRepository = AppConfig.useMock
       ? PerfilRepositoryMock()
@@ -290,13 +296,18 @@ void main() {
           create: (_) => AuthProvider(
             repository: authRepository,
             sessaoRepository: sessaoRepository,
+            renovador: renovador,
           ),
         ),
         ChangeNotifierProxyProvider<AuthProvider, RealtimeManager>(
           // Ninguém lê o manager ainda; sem lazy: false ele nunca seria
           // criado e o socket não conectaria no login.
           lazy: false,
-          create: (_) => RealtimeManager(),
+          create: (_) => RealtimeManager(
+            renovarToken: renovador == null
+                ? null
+                : (recusado) => renovador.renovar(tokenRejeitado: recusado),
+          ),
           update: (context, auth, previous) => previous!..reagirAuth(auth),
         ),
         ChangeNotifierProvider<PublicacoesStore>.value(value: publicacoesStore),
@@ -433,6 +444,8 @@ void main() {
 class PesqueFaleApp extends StatelessWidget {
   const PesqueFaleApp({super.key});
 
+  static final navigatorKey = GlobalKey<NavigatorState>();
+
   @override
   Widget build(BuildContext context) {
     final themeMode = context.watch<ThemeProvider>().themeMode;
@@ -444,6 +457,11 @@ class PesqueFaleApp extends StatelessWidget {
       locale: const Locale('pt', 'BR'),
       supportedLocales: const [Locale('pt', 'BR')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      navigatorKey: navigatorKey,
+      builder: (context, child) => OuvinteSessaoExpirada(
+        navigatorKey: navigatorKey,
+        child: child ?? const SizedBox.shrink(),
+      ),
       initialRoute: '/abrindo',
       routes: {
         '/abrindo': (_) => const AbrindoPage(),

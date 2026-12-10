@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -16,6 +18,9 @@ class _FakeSocket extends Fake implements io.Socket {
   final Map<String, List<dynamic Function(dynamic)>> handlers = {};
   final List<List<dynamic>> emitidos = [];
   int conectarChamado = 0;
+
+  @override
+  dynamic auth;
   bool disposeChamado = false;
 
   @override
@@ -223,20 +228,23 @@ void main() {
       expect(chamadas, 2);
     });
 
-    test('primeira conexão de uma sessão nova não conta como reconexão', () async {
-      var chamadas = 0;
-      manager.onReconnect(() => chamadas++);
-      await logar();
-      ultimo().simular('connect');
+    test(
+      'primeira conexão de uma sessão nova não conta como reconexão',
+      () async {
+        var chamadas = 0;
+        manager.onReconnect(() => chamadas++);
+        await logar();
+        ultimo().simular('connect');
 
-      await auth.signOut();
-      manager.reagirAuth(auth);
-      repo.token = 'token-2';
-      await logar();
-      ultimo().simular('connect');
+        await auth.signOut();
+        manager.reagirAuth(auth);
+        repo.token = 'token-2';
+        await logar();
+        ultimo().simular('connect');
 
-      expect(chamadas, 0);
-    });
+        expect(chamadas, 0);
+      },
+    );
   });
 
   group('RealtimeManager.removerOnReconnect', () {
@@ -385,4 +393,178 @@ void main() {
       expect(manager.conectado, isFalse);
     },
   );
+
+  group('RealtimeManager com token renovado', () {
+    late List<String> pedidos;
+    late Completer<String> renovacao;
+
+    const recusa = {'message': 'TOKEN_INVALIDO'};
+
+    setUp(() {
+      pedidos = [];
+      renovacao = Completer<String>();
+      manager = RealtimeManager(
+        criarSocket: (token) {
+          final s = _FakeSocket(token);
+          sockets.add(s);
+          return s;
+        },
+        renovarToken: (recusado) {
+          pedidos.add(recusado);
+          return renovacao.future;
+        },
+      );
+    });
+
+    test(
+      'renovação com o socket conectado mantém a conexão e guarda o token para as reconexões',
+      () async {
+        await logar();
+        ultimo().simular('connect');
+
+        auth.atualizarToken('token-renovado');
+        manager.reagirAuth(auth);
+
+        expect(sockets, hasLength(1));
+        expect(ultimo().disposeChamado, isFalse);
+        expect(ultimo().auth, {'token': 'token-renovado'});
+        expect(manager.conectado, isTrue);
+        expect(pedidos, isEmpty);
+      },
+    );
+
+    test(
+      'TOKEN_INVALIDO pede renovação e reconecta com o token novo',
+      () async {
+        var reconexoes = 0;
+        manager.onReconnect(() => reconexoes++);
+        await logar();
+        ultimo().simular('connect');
+        ultimo().simular('disconnect');
+
+        ultimo().simular('connect_error', recusa);
+        expect(pedidos, ['token-1']);
+        expect(sockets, hasLength(1));
+
+        renovacao.complete('token-2');
+        await pumpEventQueue();
+
+        expect(sockets, hasLength(2));
+        expect(sockets.first.disposeChamado, isTrue);
+        expect(ultimo().token, 'token-2');
+        expect(ultimo().conectarChamado, 1);
+
+        ultimo().simular('connect');
+        expect(manager.conectado, isTrue);
+        expect(reconexoes, 1);
+      },
+    );
+
+    test('assinaturas continuam no socket novo', () async {
+      final recebidos = <dynamic>[];
+      manager.subscribe('nova_notificacao', recebidos.add);
+      await logar();
+      ultimo().simular('connect_error', recusa);
+
+      renovacao.complete('token-2');
+      await pumpEventQueue();
+      ultimo().simular('nova_notificacao', 'x');
+
+      expect(recebidos, ['x']);
+    });
+
+    test(
+      'token novo vindo do AuthProvider não abre um segundo socket',
+      () async {
+        await logar();
+        ultimo().simular('connect_error', recusa);
+
+        auth.atualizarToken('token-2');
+        manager.reagirAuth(auth);
+        renovacao.complete('token-2');
+        await pumpEventQueue();
+
+        expect(sockets, hasLength(2));
+        expect(ultimo().token, 'token-2');
+      },
+    );
+
+    test('outro erro de conexão não pede renovação', () async {
+      await logar();
+
+      ultimo().simular('connect_error', 'timeout');
+      ultimo().simular('connect_error', {'message': 'xhr poll error'});
+
+      expect(pedidos, isEmpty);
+    });
+
+    test('nova recusa antes de conectar não pede outra renovação', () async {
+      await logar();
+      ultimo().simular('connect_error', recusa);
+      renovacao.complete('token-2');
+      await pumpEventQueue();
+
+      ultimo().simular('connect_error', recusa);
+
+      expect(pedidos, ['token-1']);
+      expect(sockets, hasLength(2));
+    });
+
+    test(
+      'depois de conectar, uma recusa futura pode pedir renovação de novo',
+      () async {
+        await logar();
+        ultimo().simular('connect_error', recusa);
+        renovacao.complete('token-2');
+        await pumpEventQueue();
+        ultimo().simular('connect');
+        ultimo().simular('disconnect');
+        renovacao = Completer<String>();
+
+        ultimo().simular('connect_error', recusa);
+
+        expect(pedidos, ['token-1', 'token-2']);
+      },
+    );
+
+    test('renovação recusada não abre socket novo', () async {
+      await logar();
+      ultimo().simular('connect_error', recusa);
+
+      renovacao.completeError(Exception('recusada'));
+      await pumpEventQueue();
+
+      expect(sockets, hasLength(1));
+      expect(manager.conectado, isFalse);
+    });
+
+    test('logout durante a renovação não reconecta', () async {
+      await logar();
+      ultimo().simular('connect_error', recusa);
+
+      await auth.signOut();
+      manager.reagirAuth(auth);
+      renovacao.complete('token-2');
+      await pumpEventQueue();
+
+      expect(sockets, hasLength(1));
+      expect(sockets.single.disposeChamado, isTrue);
+    });
+
+    test('sem renovarToken, TOKEN_INVALIDO só deixa desconectado', () async {
+      manager = RealtimeManager(
+        criarSocket: (token) {
+          final s = _FakeSocket(token);
+          sockets.add(s);
+          return s;
+        },
+      );
+      await logar();
+
+      ultimo().simular('connect_error', recusa);
+
+      expect(sockets, hasLength(1));
+      expect(manager.conectado, isFalse);
+    });
+  });
 }
