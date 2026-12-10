@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import '../../auth/data/cliente_autenticado.dart';
 import '../../auth/data/token_storage.dart';
 import 'assistente_exceptions.dart';
 
@@ -11,11 +12,13 @@ class AssistenteApiClient {
   AssistenteApiClient({
     required this.baseUrl,
     required this.tokenStorage,
+    this.clienteAutenticado,
     http.Client? client,
   }) : _client = client ?? http.Client();
 
   final String baseUrl;
   final TokenStorage tokenStorage;
+  final ClienteAutenticado? clienteAutenticado;
   final http.Client _client;
 
   static const _timeout = Duration(seconds: 90);
@@ -25,10 +28,8 @@ class AssistenteApiClient {
     required List<Map<String, String>> historico,
     String? tela,
   }) async {
-    final token = await tokenStorage.readToken();
-    http.Response response;
-    try {
-      response = await _client
+    Future<http.Response> tentar(String? token) {
+      return _client
           .post(
             Uri.parse('$baseUrl/assistente'),
             headers: {
@@ -38,10 +39,18 @@ class AssistenteApiClient {
             body: jsonEncode({
               'mensagem': mensagem,
               'historico': historico,
-                'tela': ?tela,
+              'tela': ?tela,
             }),
           )
           .timeout(_timeout);
+    }
+
+    http.Response response;
+    try {
+      final cliente = clienteAutenticado;
+      response = cliente == null
+          ? await tentar(await tokenStorage.readToken())
+          : await cliente.enviar(tentar);
     } on TimeoutException {
       throw const NetworkException();
     } on SocketException {

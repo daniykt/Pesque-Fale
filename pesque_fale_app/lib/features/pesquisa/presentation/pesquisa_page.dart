@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../auth/data/cliente_autenticado.dart';
 import '../../auth/data/token_storage.dart';
 import '../data/usuarios_busca_api_client.dart';
 import '../data/usuarios_busca_repository.dart';
@@ -24,6 +25,7 @@ class PesquisaPage extends StatelessWidget {
             apiClient: UsuariosBuscaApiClient(
               baseUrl: AppConfig.apiBaseUrl,
               tokenStorage: tokenStorage,
+              clienteAutenticado: context.read<ClienteAutenticado?>(),
             ),
           );
 

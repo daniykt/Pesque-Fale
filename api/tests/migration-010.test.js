@@ -25,10 +25,10 @@ const nomesAnteriores = fs
   });
 
 describe('migration 010_mensagens_imagem.sql', () => {
-  it('é a última migration e vem depois da 009', () => {
+  it('é a próxima migration depois da 009', () => {
     const arquivos = fs.readdirSync(pasta).filter((arquivo) => arquivo.endsWith('.sql')).sort();
-    expect(arquivos[arquivos.length - 1]).toBe(ARQUIVO);
-    expect(arquivos[arquivos.length - 2]).toBe('009_mensagens_publicacao.sql');
+    expect(arquivos).toContain('009_mensagens_publicacao.sql');
+    expect(arquivos[arquivos.indexOf('009_mensagens_publicacao.sql') + 1]).toBe(ARQUIVO);
   });
 
   it('recria o CHECK de tipo aceitando texto, publicacao e imagem', () => {

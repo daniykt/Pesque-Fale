@@ -46,7 +46,8 @@ describe('Segurança — serializer não expõe campos sensíveis', () => {
   it('POST /auth/cadastro não expõe senha_hash nem firebase_uid', async () => {
     pool.query
       .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [usuarioMock] });
+      .mockResolvedValueOnce({ rows: [usuarioMock] })
+      .mockResolvedValueOnce({ rows: [] });
 
     const res = await request(app).post('/v1/auth/cadastro').send({
       nome: 'Fulano',
@@ -62,9 +63,9 @@ describe('Segurança — serializer não expõe campos sensíveis', () => {
   it('POST /auth/login não expõe senha_hash nem firebase_uid', async () => {
     const bcrypt = require('bcryptjs');
     const hash = await bcrypt.hash('123456', 1);
-    pool.query.mockResolvedValueOnce({
-      rows: [{ ...usuarioMock, senha_hash: hash }],
-    });
+    pool.query
+      .mockResolvedValueOnce({ rows: [{ ...usuarioMock, senha_hash: hash }] })
+      .mockResolvedValueOnce({ rows: [] });
 
     const res = await request(app).post('/v1/auth/login').send({
       email: 'fulano@teste.com',

@@ -6,6 +6,11 @@
 ## Conexão
 
 - **Autenticação:** o handshake exige o JWT em `auth.token`; sem ele, a conexão é recusada (`TOKEN_INVALIDO`).
+- **Token vencido no handshake (v1.3.2, #340):** o servidor só confere o token no handshake. Quando ele recusa a conexão com `connect_error` `TOKEN_INVALIDO`, o app:
+  - pede uma renovação da sessão (`POST /auth/refresh`) e abre um socket novo com o token renovado; essa volta conta como reconexão para quem usa `onReconnect`;
+  - se a renovação for recusada, volta para o login;
+  - pede no máximo uma renovação por recusa: se o token novo também for recusado, fica desconectado até a próxima renovação ou até uma conexão dar certo.
+- **Token renovado com o socket conectado:** a conexão continua como está, e o token novo passa a ser usado nas próximas reconexões.
 - **Origens aceitas** (`src/config/cors-socket.js`):
   - sem a variável `CORS_ORIGINS`: qualquer origem (`'*'`), como sempre foi;
   - com `CORS_ORIGINS` (lista separada por vírgula): aceita as origens da lista, `http://localhost` e `http://127.0.0.1` em qualquer porta (o `flutter run -d chrome` usa porta aleatória) e conexões sem header `Origin` (o app Android não manda). O resto é recusado.

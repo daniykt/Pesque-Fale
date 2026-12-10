@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 
 import '../domain/auth_result.dart';
+import '../domain/tokens_sessao.dart';
 import '../domain/usuario.dart';
 import 'auth_exceptions.dart';
 
@@ -59,6 +60,61 @@ class AuthApiClient {
     final data = json is Map<String, dynamic> ? json['data'] : null;
     if (data is! Map<String, dynamic>) throw const InternalServerException();
     return Usuario.fromJson(data);
+  }
+
+  Future<TokensSessao> renovar(String refreshToken) async {
+    final response = await _enviar(
+      _client.post(
+        Uri.parse('$baseUrl/auth/refresh'),
+        headers: const {'Content-Type': 'application/json'},
+        body: jsonEncode({'refresh_token': refreshToken}),
+      ),
+      _timeoutSessao,
+    );
+
+    if (response.statusCode == 400 || response.statusCode == 401) {
+      throw const SessaoInvalidaException();
+    }
+    if (response.statusCode != 200) throw const InternalServerException();
+
+    final Object? json;
+    try {
+      json = jsonDecode(response.body);
+    } on FormatException {
+      throw const InternalServerException();
+    }
+    final data = json is Map<String, dynamic> ? json['data'] : null;
+    final accessToken = data is Map<String, dynamic>
+        ? data['access_token']
+        : null;
+    final novoRefreshToken = data is Map<String, dynamic>
+        ? data['refresh_token']
+        : null;
+    if (accessToken is! String ||
+        accessToken.isEmpty ||
+        novoRefreshToken is! String ||
+        novoRefreshToken.isEmpty) {
+      throw const InternalServerException();
+    }
+    return TokensSessao(
+      accessToken: accessToken,
+      refreshToken: novoRefreshToken,
+    );
+  }
+
+  Future<void> logout(String refreshToken) async {
+    final response = await _enviar(
+      _client.post(
+        Uri.parse('$baseUrl/auth/logout'),
+        headers: const {'Content-Type': 'application/json'},
+        body: jsonEncode({'refresh_token': refreshToken}),
+      ),
+      _timeout,
+    );
+
+    if (response.statusCode != 204 && response.statusCode != 200) {
+      throw const InternalServerException();
+    }
   }
 
   Future<http.Response> _enviar(

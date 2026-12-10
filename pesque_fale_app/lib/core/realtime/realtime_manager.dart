@@ -5,6 +5,7 @@ import '../../features/auth/providers/auth_provider.dart';
 import '../config/app_config.dart';
 
 typedef CriarSocket = io.Socket Function(String token);
+typedef RenovarToken = Future<String> Function(String tokenRecusado);
 
 /// Dono da única conexão Socket.IO do usuário logado.
 ///
@@ -26,18 +27,22 @@ typedef CriarSocket = io.Socket Function(String token);
 /// deve desfazer as assinaturas no próprio `dispose` com [unsubscribe] e
 /// [removerOnReconnect].
 class RealtimeManager extends ChangeNotifier {
-  RealtimeManager({CriarSocket? criarSocket})
+  RealtimeManager({CriarSocket? criarSocket, this._renovarToken})
     : _criarSocket = criarSocket ?? _socketPadrao;
 
   final CriarSocket _criarSocket;
+  final RenovarToken? _renovarToken;
   final Map<String, List<void Function(dynamic)>> _assinantes = {};
   final List<void Function()> _callbacksReconexao = [];
 
   io.Socket? _socket;
   String? _token;
+  int? _geracaoSessao;
   bool _conectado = false;
   bool _jaConectou = false;
   bool _descartado = false;
+  bool _tokenRecusado = false;
+  bool _renovacaoPedida = false;
 
   bool get conectado => _conectado;
 
@@ -61,11 +66,16 @@ class RealtimeManager extends ChangeNotifier {
   /// Chamado pelo `ChangeNotifierProxyProvider` a cada mudança no auth.
   void reagirAuth(AuthProvider auth) {
     final token = auth.token;
-    if (auth.estaLogado && token != null && token.isNotEmpty) {
-      _conectar(token);
-    } else {
+    if (!auth.estaLogado || token == null || token.isEmpty) {
       _desconectar();
+      return;
     }
+    if (_socket != null && auth.geracaoSessao == _geracaoSessao) {
+      _trocarToken(token);
+      return;
+    }
+    _conectar(token);
+    _geracaoSessao = auth.geracaoSessao;
   }
 
   void subscribe(String evento, void Function(dynamic) callback) {
@@ -119,10 +129,41 @@ class RealtimeManager extends ChangeNotifier {
     _desconectar(); // token diferente = outra sessão; não reaproveita socket.
 
     _token = token;
+    _abrirSocket(token);
+  }
+
+  void _trocarToken(String token) {
+    if (token == _token) return;
+    _token = token;
+    if (_tokenRecusado) {
+      _socket?.dispose();
+      _tokenRecusado = false;
+      _abrirSocket(token);
+    } else {
+      _socket?.auth = {'token': token};
+    }
+  }
+
+  void _aoErroDeConexao(io.Socket socket, dynamic dados) {
+    if (!identical(socket, _socket)) return;
+    if (dados is! Map || dados['message'] != 'TOKEN_INVALIDO') return;
+    _tokenRecusado = true;
+
+    final renovar = _renovarToken;
+    final recusado = _token;
+    if (renovar == null || recusado == null || _renovacaoPedida) return;
+    _renovacaoPedida = true;
+    renovar(recusado).then((novo) {
+      if (identical(socket, _socket)) _trocarToken(novo);
+    }, onError: (Object _) {});
+  }
+
+  void _abrirSocket(String token) {
     final socket = _criarSocket(token);
     socket.on('connect', (_) {
       final reconexao = _jaConectou;
       _jaConectou = true;
+      _renovacaoPedida = false;
       _setConectado(true);
       if (reconexao) {
         for (final callback in List.of(_callbacksReconexao)) {
@@ -131,6 +172,7 @@ class RealtimeManager extends ChangeNotifier {
       }
     });
     socket.on('disconnect', (_) => _setConectado(false));
+    socket.on('connect_error', (dados) => _aoErroDeConexao(socket, dados));
     _assinantes.forEach((evento, callbacks) {
       for (final callback in callbacks) {
         socket.on(evento, callback);
@@ -145,7 +187,10 @@ class RealtimeManager extends ChangeNotifier {
     if (socket == null) return;
     _socket = null;
     _token = null;
+    _geracaoSessao = null;
     _jaConectou = false;
+    _tokenRecusado = false;
+    _renovacaoPedida = false;
     socket.dispose();
     _setConectado(false);
   }

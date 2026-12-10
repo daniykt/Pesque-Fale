@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../data/auth_exceptions.dart';
 import '../data/auth_repository.dart';
+import '../data/renovador_sessao.dart';
 import '../data/sessao_repository.dart';
 import '../domain/auth_result.dart';
 import '../domain/resultado_sessao.dart';
@@ -10,16 +11,30 @@ import '../domain/usuario.dart';
 enum AuthStatus { idle, loading, success, error }
 
 class AuthProvider extends ChangeNotifier {
-  AuthProvider({required this.repository, this.sessaoRepository});
+  AuthProvider({
+    required this.repository,
+    this.sessaoRepository,
+    this.renovador,
+  }) {
+    renovador
+      ?..aoRenovar = atualizarToken
+      ..aoEncerrar = encerrarSessao;
+  }
 
   final AuthRepository repository;
   final SessaoRepository? sessaoRepository;
+  final RenovadorSessao? renovador;
 
   AuthStatus _status = AuthStatus.idle;
   String? _errorMessage;
   Map<String, String> _fieldErrors = const {};
   Usuario? _usuario;
   String? _token;
+  int _geracaoSessao = 0;
+  bool _sessaoExpirou = false;
+
+  int get geracaoSessao => _geracaoSessao;
+  bool get sessaoExpirou => _sessaoExpirou;
 
   AuthStatus get status => _status;
   String? get errorMessage => _errorMessage;
@@ -76,12 +91,27 @@ class AuthProvider extends ChangeNotifier {
 
   Future<void> signOut() async {
     await repository.logout();
-    _usuario = null;
-    _token = null;
-    _status = AuthStatus.idle;
-    _errorMessage = null;
-    _fieldErrors = const {};
+    _limparSessao();
     notifyListeners();
+  }
+
+  void atualizarToken(String token) {
+    if (!estaLogado || token.isEmpty || token == _token) return;
+    _token = token;
+    notifyListeners();
+  }
+
+  void encerrarSessao() {
+    if (!estaLogado) return;
+    _limparSessao();
+    _sessaoExpirou = true;
+    notifyListeners();
+  }
+
+  bool consumirSessaoExpirada() {
+    final expirou = _sessaoExpirou;
+    _sessaoExpirou = false;
+    return expirou;
   }
 
   /// Atualiza o usuário compartilhado após uma edição bem-sucedida em
@@ -108,8 +138,28 @@ class AuthProvider extends ChangeNotifier {
   void _setSuccess(AuthResult result) {
     _usuario = result.usuario;
     _token = result.accessToken;
+    _geracaoSessao++;
+    _sessaoExpirou = false;
     _status = AuthStatus.success;
     notifyListeners();
+  }
+
+  void _limparSessao() {
+    _usuario = null;
+    _token = null;
+    _status = AuthStatus.idle;
+    _errorMessage = null;
+    _fieldErrors = const {};
+  }
+
+  @override
+  void dispose() {
+    final renovador = this.renovador;
+    if (renovador != null) {
+      if (renovador.aoRenovar == atualizarToken) renovador.aoRenovar = null;
+      if (renovador.aoEncerrar == encerrarSessao) renovador.aoEncerrar = null;
+    }
+    super.dispose();
   }
 
   void _setValidationError(ValidationException e) {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../domain/auth_result.dart';
 import 'auth_api_client.dart';
 import 'auth_repository.dart';
@@ -22,7 +24,10 @@ class AuthRepositoryHttp implements AuthRepository {
       senha: senha,
       confirmarSenha: confirmarSenha,
     );
-    await tokenStorage.saveToken(result.accessToken);
+    await tokenStorage.saveTokens(
+      accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
+    );
     return result;
   }
 
@@ -32,10 +37,18 @@ class AuthRepositoryHttp implements AuthRepository {
     required String senha,
   }) async {
     final result = await apiClient.login(email: email, senha: senha);
-    await tokenStorage.saveToken(result.accessToken);
+    await tokenStorage.saveTokens(
+      accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
+    );
     return result;
   }
 
   @override
-  Future<void> logout() => tokenStorage.clearToken();
+  Future<void> logout() async {
+    final refreshToken = await tokenStorage.readRefreshToken();
+    await tokenStorage.clearTokens();
+    if (refreshToken == null || refreshToken.isEmpty) return;
+    unawaited(apiClient.logout(refreshToken).catchError((Object _) {}));
+  }
 }

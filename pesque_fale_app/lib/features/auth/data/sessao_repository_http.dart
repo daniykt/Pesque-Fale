@@ -1,9 +1,9 @@
-import 'dart:convert';
-
 import '../domain/auth_result.dart';
 import '../domain/resultado_sessao.dart';
 import 'auth_api_client.dart';
 import 'auth_exceptions.dart';
+import 'expiracao_jwt.dart';
+import 'renovador_sessao.dart';
 import 'sessao_repository.dart';
 import 'token_storage.dart';
 
@@ -11,11 +11,13 @@ class SessaoRepositoryHttp implements SessaoRepository {
   SessaoRepositoryHttp({
     required this.apiClient,
     required this.tokenStorage,
+    required this.renovador,
     DateTime Function()? agora,
   }) : _agora = agora ?? DateTime.now;
 
   final AuthApiClient apiClient;
   final TokenStorage tokenStorage;
+  final RenovadorSessao renovador;
   final DateTime Function() _agora;
 
   @override
@@ -23,38 +25,34 @@ class SessaoRepositoryHttp implements SessaoRepository {
     final token = await tokenStorage.readToken();
     if (token == null || token.isEmpty) return const SessaoAusente();
 
-    if (_vencido(token)) {
-      await tokenStorage.clearToken();
-      return const SessaoExpirada();
-    }
-
     try {
-      final usuario = await apiClient.buscarMe(token);
-      return SessaoRestaurada(AuthResult(accessToken: token, usuario: usuario));
+      if (_vencido(token)) {
+        return await _buscarUsuario(
+          await renovador.renovar(tokenRejeitado: token),
+        );
+      }
+      try {
+        return await _buscarUsuario(token);
+      } on SessaoInvalidaException {
+        return await _buscarUsuario(
+          await renovador.renovar(tokenRejeitado: token),
+        );
+      }
     } on SessaoInvalidaException {
-      await tokenStorage.clearToken();
+      await tokenStorage.clearTokens();
       return const SessaoExpirada();
-    } on AuthException {
+    } catch (_) {
       return const SessaoSemConexao();
     }
   }
 
+  Future<SessaoRestaurada> _buscarUsuario(String token) async {
+    final usuario = await apiClient.buscarMe(token);
+    return SessaoRestaurada(AuthResult(accessToken: token, usuario: usuario));
+  }
+
   bool _vencido(String token) {
-    final partes = token.split('.');
-    if (partes.length != 3) return false;
-    try {
-      final payload = jsonDecode(
-        utf8.decode(base64Url.decode(base64Url.normalize(partes[1]))),
-      );
-      final exp = payload is Map<String, dynamic> ? payload['exp'] : null;
-      if (exp is! num) return false;
-      final expiraEm = DateTime.fromMillisecondsSinceEpoch(
-        (exp * 1000).toInt(),
-        isUtc: true,
-      );
-      return !_agora().toUtc().isBefore(expiraEm);
-    } on FormatException {
-      return false;
-    }
+    final expiraEm = expiracaoDoJwt(token);
+    return expiraEm != null && !_agora().toUtc().isBefore(expiraEm);
   }
 }

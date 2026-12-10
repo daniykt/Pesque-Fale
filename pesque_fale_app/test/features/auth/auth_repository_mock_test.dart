@@ -75,4 +75,25 @@ void main() {
       );
     });
   });
+
+  group('AuthRepositoryMock refresh token', () {
+    test('login guarda o access e o refresh token', () async {
+      final result = await repository.login(
+        email: 'novo@teste.com',
+        senha: '123456',
+      );
+
+      expect(result.refreshToken, 'mock_refresh_token');
+      expect(storedValues['access_token'], 'mock_access_token');
+      expect(storedValues['refresh_token'], 'mock_refresh_token');
+    });
+
+    test('logout apaga os dois tokens', () async {
+      await repository.login(email: 'novo@teste.com', senha: '123456');
+
+      await repository.logout();
+
+      expect(storedValues, isEmpty);
+    });
+  });
 }
