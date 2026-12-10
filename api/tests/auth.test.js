@@ -391,6 +391,91 @@ describe('POST /v1/auth/refresh', () => {
   });
 });
 
+describe('POST /v1/auth/logout', () => {
+  beforeEach(() => pool.query.mockReset());
+
+  it('204 revoga o refresh token pelo hash, sem corpo na resposta', async () => {
+    pool.query.mockResolvedValueOnce({ rowCount: 1, rows: [] });
+
+    const res = await request(app).post('/v1/auth/logout').send({ refresh_token: 'ativo' });
+
+    expect(res.status).toBe(204);
+    expect(res.body).toEqual({});
+    expect(pool.query).toHaveBeenCalledTimes(1);
+    const [sql, params] = pool.query.mock.calls[0];
+    expect(sql.replace(/\s+/g, ' ')).toContain(
+      'UPDATE refresh_tokens SET revogado_em = now() WHERE token_hash = $1 AND revogado_em IS NULL'
+    );
+    expect(params).toEqual([sha256('ativo')]);
+  });
+
+  it('204 também quando o token não existe ou já foi revogado (idempotente)', async () => {
+    pool.query.mockResolvedValue({ rowCount: 0, rows: [] });
+
+    const primeiro = await request(app).post('/v1/auth/logout').send({ refresh_token: 'revogado' });
+    const segundo = await request(app).post('/v1/auth/logout').send({ refresh_token: 'revogado' });
+
+    expect(primeiro.status).toBe(204);
+    expect(segundo.status).toBe(204);
+  });
+
+  it('não exige o access token', async () => {
+    pool.query.mockResolvedValueOnce({ rowCount: 1, rows: [] });
+
+    const res = await request(app)
+      .post('/v1/auth/logout')
+      .set('Authorization', 'Bearer token_vencido')
+      .send({ refresh_token: 'ativo' });
+
+    expect(res.status).toBe(204);
+  });
+
+  it('depois do logout, o mesmo token não renova a sessão', async () => {
+    pool.query
+      .mockResolvedValueOnce({ rowCount: 1, rows: [] })
+      .mockResolvedValueOnce({ rows: [] });
+
+    await request(app).post('/v1/auth/logout').send({ refresh_token: 'ativo' });
+    const res = await request(app).post('/v1/auth/refresh').send({ refresh_token: 'ativo' });
+
+    expect(res.status).toBe(401);
+    expect(res.body.error).toBe('REFRESH_TOKEN_INVALIDO');
+    expect(pool.query.mock.calls[1][1][0]).toBe(sha256('ativo'));
+  });
+
+  it.each([
+    ['sem corpo', undefined],
+    ['sem refresh_token', {}],
+    ['refresh_token vazio', { refresh_token: '' }],
+    ['refresh_token que não é texto', { refresh_token: 123 }],
+  ])('400 VALIDATION_ERROR %s, sem consultar o banco', async (_caso, corpo) => {
+    const req = request(app).post('/v1/auth/logout');
+    const res = corpo === undefined ? await req : await req.send(corpo);
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('VALIDATION_ERROR');
+    expect(res.body.details[0].campo).toBe('refresh_token');
+    expect(pool.query).not.toHaveBeenCalled();
+  });
+
+  it('500 INTERNAL_ERROR quando o banco falha, sem o refresh_token no log', async () => {
+    const erro = jest.spyOn(console, 'error').mockImplementation(() => {});
+    pool.query.mockRejectedValueOnce(new Error('falhou'));
+
+    const res = await request(app).post('/v1/auth/logout').send({ refresh_token: 'tokenEnviadoPeloApp' });
+
+    expect(res.status).toBe(500);
+    expect(res.body.error).toBe('INTERNAL_ERROR');
+    const logs = erro.mock.calls
+      .flat()
+      .map((arg) => (arg instanceof Error ? `${arg.message} ${arg.stack}` : util.inspect(arg, { depth: 5 })))
+      .join(' ');
+    expect(logs).not.toContain('tokenEnviadoPeloApp');
+    expect(logs).not.toContain(sha256('tokenEnviadoPeloApp'));
+    erro.mockRestore();
+  });
+});
+
 describe('Middleware JWT', () => {
   it('401 sem token em rota protegida', async () => {
     const res = await request(app).get('/v1/usuarios/me');

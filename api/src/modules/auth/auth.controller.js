@@ -1,6 +1,11 @@
 const bcrypt = require('bcryptjs');
 const pool = require('../../config/database');
-const { gerarAccessToken, emitirRefreshToken, trocarRefreshToken } = require('./refresh-token');
+const {
+  gerarAccessToken,
+  emitirRefreshToken,
+  trocarRefreshToken,
+  revogarRefreshToken,
+} = require('./refresh-token');
 
 async function tentarEmitirRefreshToken(usuarioId) {
   try {
@@ -186,4 +191,24 @@ async function refresh(req, res) {
   }
 }
 
-module.exports = { cadastro, login, refresh };
+async function logout(req, res) {
+  const { refresh_token } = req.body || {};
+
+  if (typeof refresh_token !== 'string' || refresh_token.length === 0) {
+    return res.status(400).json({
+      error: 'VALIDATION_ERROR',
+      message: 'Verifique os campos e tente novamente.',
+      details: [{ campo: 'refresh_token', mensagem: 'O refresh_token é obrigatório.' }],
+    });
+  }
+
+  try {
+    await revogarRefreshToken(refresh_token);
+    return res.status(204).send();
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Erro interno no servidor.' });
+  }
+}
+
+module.exports = { cadastro, login, refresh, logout };

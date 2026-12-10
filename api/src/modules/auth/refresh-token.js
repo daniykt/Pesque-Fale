@@ -54,4 +54,12 @@ async function trocarRefreshToken(refreshToken) {
   return { access_token: gerarAccessToken(usuario), refresh_token: novoRefreshToken };
 }
 
-module.exports = { gerarAccessToken, emitirRefreshToken, trocarRefreshToken };
+async function revogarRefreshToken(refreshToken) {
+  await pool.query(
+    `UPDATE refresh_tokens SET revogado_em = now()
+     WHERE token_hash = $1 AND revogado_em IS NULL`,
+    [hashRefreshToken(refreshToken)]
+  );
+}
+
+module.exports = { gerarAccessToken, emitirRefreshToken, trocarRefreshToken, revogarRefreshToken };

@@ -1,5 +1,5 @@
 const { Router } = require('express');
-const { cadastro, login, refresh } = require('./auth.controller');
+const { cadastro, login, refresh, logout } = require('./auth.controller');
 
 const router = Router();
 
@@ -135,5 +135,31 @@ router.post('/login', login);
  *         description: Refresh token inválido, expirado ou já usado (REFRESH_TOKEN_INVALIDO)
  */
 router.post('/refresh', refresh);
+
+/**
+ * @swagger
+ * /auth/logout:
+ *   post:
+ *     summary: Encerra a sessão revogando o refresh token
+ *     description: Idempotente. Responde 204 também quando o token não existe, expirou ou já foi revogado. O access_token continua válido até expirar.
+ *     tags: [Auth]
+ *     security: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [refresh_token]
+ *             properties:
+ *               refresh_token:
+ *                 type: string
+ *     responses:
+ *       204:
+ *         description: Refresh token revogado (ou já não estava ativo)
+ *       400:
+ *         description: refresh_token ausente (VALIDATION_ERROR)
+ */
+router.post('/logout', logout);
 
 module.exports = router;
