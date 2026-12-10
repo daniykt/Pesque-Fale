@@ -1,6 +1,15 @@
 const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
 const pool = require('../../config/database');
+const { gerarAccessToken, emitirRefreshToken, trocarRefreshToken } = require('./refresh-token');
+
+async function tentarEmitirRefreshToken(usuarioId) {
+  try {
+    return await emitirRefreshToken(usuarioId);
+  } catch (err) {
+    console.error('Falha ao emitir o refresh token:', err.code, err.message);
+    return null;
+  }
+}
 
 async function cadastro(req, res) {
   const { nome, email, senha, confirmarSenha } = req.body;
@@ -57,15 +66,13 @@ async function cadastro(req, res) {
 
     const usuario = result.rows[0];
 
-    const access_token = jwt.sign(
-      { id: usuario.id, email: usuario.email },
-      process.env.JWT_SECRET,
-      { expiresIn: process.env.JWT_EXPIRES_IN }
-    );
+    const access_token = gerarAccessToken(usuario);
+    const refresh_token = await tentarEmitirRefreshToken(usuario.id);
 
     return res.status(201).json({
       data: {
         access_token,
+        ...(refresh_token && { refresh_token }),
         usuario: {
           id: usuario.id,
           nome: usuario.nome,
@@ -123,15 +130,13 @@ async function login(req, res) {
       });
     }
 
-    const access_token = jwt.sign(
-      { id: usuario.id, email: usuario.email },
-      process.env.JWT_SECRET,
-      { expiresIn: process.env.JWT_EXPIRES_IN }
-    );
+    const access_token = gerarAccessToken(usuario);
+    const refresh_token = await tentarEmitirRefreshToken(usuario.id);
 
     return res.status(200).json({
       data: {
         access_token,
+        ...(refresh_token && { refresh_token }),
         usuario: {
           id: usuario.id,
           nome: usuario.nome,
@@ -154,4 +159,31 @@ async function login(req, res) {
   }
 }
 
-module.exports = { cadastro, login };
+async function refresh(req, res) {
+  const { refresh_token } = req.body || {};
+
+  if (typeof refresh_token !== 'string' || refresh_token.length === 0) {
+    return res.status(400).json({
+      error: 'VALIDATION_ERROR',
+      message: 'Verifique os campos e tente novamente.',
+      details: [{ campo: 'refresh_token', mensagem: 'O refresh_token é obrigatório.' }],
+    });
+  }
+
+  try {
+    const tokens = await trocarRefreshToken(refresh_token);
+    if (!tokens) {
+      return res.status(401).json({
+        error: 'REFRESH_TOKEN_INVALIDO',
+        message: 'Sua sessão expirou. Entre de novo.',
+      });
+    }
+
+    return res.status(200).json({ data: tokens });
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Erro interno no servidor.' });
+  }
+}
+
+module.exports = { cadastro, login, refresh };

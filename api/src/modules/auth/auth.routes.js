@@ -1,5 +1,5 @@
 const { Router } = require('express');
-const { cadastro, login } = require('./auth.controller');
+const { cadastro, login, refresh } = require('./auth.controller');
 
 const router = Router();
 
@@ -32,7 +32,11 @@ const router = Router();
  *                 example: "123456"
  *     responses:
  *       201:
- *         description: Cadastro realizado com sucesso
+ *         description: Cadastro realizado com sucesso. Devolve access_token (24 h), refresh_token (30 dias) e usuario.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/SessaoAuth'
  *       400:
  *         description: Validação falhou
  *       409:
@@ -63,10 +67,73 @@ router.post('/cadastro', cadastro);
  *                 example: "123456"
  *     responses:
  *       200:
- *         description: Login realizado com sucesso
+ *         description: Login realizado com sucesso. Devolve access_token (24 h), refresh_token (30 dias) e usuario.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/SessaoAuth'
  *       401:
  *         description: Credenciais inválidas
  */
 router.post('/login', login);
+
+/**
+ * @swagger
+ * components:
+ *   schemas:
+ *     SessaoAuth:
+ *       type: object
+ *       properties:
+ *         data:
+ *           type: object
+ *           properties:
+ *             access_token:
+ *               type: string
+ *             refresh_token:
+ *               type: string
+ *               description: Válido por 30 dias e de uso único; cada renovação devolve um novo. Ausente quando não pôde ser emitido; a sessão vale só pelas 24 h do access_token.
+ *             usuario:
+ *               type: object
+ */
+
+/**
+ * @swagger
+ * /auth/refresh:
+ *   post:
+ *     summary: Renova a sessão trocando o refresh token por um par novo
+ *     description: O refresh token enviado é revogado e não pode ser usado de novo.
+ *     tags: [Auth]
+ *     security: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [refresh_token]
+ *             properties:
+ *               refresh_token:
+ *                 type: string
+ *     responses:
+ *       200:
+ *         description: Sessão renovada
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     access_token:
+ *                       type: string
+ *                     refresh_token:
+ *                       type: string
+ *       400:
+ *         description: refresh_token ausente (VALIDATION_ERROR)
+ *       401:
+ *         description: Refresh token inválido, expirado ou já usado (REFRESH_TOKEN_INVALIDO)
+ */
+router.post('/refresh', refresh);
 
 module.exports = router;
