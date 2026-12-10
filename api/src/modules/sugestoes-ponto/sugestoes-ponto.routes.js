@@ -1,6 +1,13 @@
 const { Router } = require('express');
-const { criar, listarMinhas } = require('./sugestoes-ponto.controller');
+const {
+  criar,
+  listarMinhas,
+  listarParaModeracao,
+  aprovar,
+  rejeitar,
+} = require('./sugestoes-ponto.controller');
 const authMiddleware = require('../../middlewares/auth.middleware');
+const exigirAdmin = require('../../middlewares/exigir-admin.middleware');
 
 const router = Router();
 
@@ -96,5 +103,115 @@ router.post('/', authMiddleware, criar);
  *         description: Token inválido
  */
 router.get('/minhas', authMiddleware, listarMinhas);
+
+/**
+ * @swagger
+ * /sugestoes-ponto:
+ *   get:
+ *     summary: Fila de sugestões de ponto (só admin)
+ *     description: >-
+ *       Pendentes vêm das mais antigas para as mais novas; aprovadas e
+ *       rejeitadas, das moderadas mais recentemente. Cada item traz
+ *       sugeridoPor { id, nome, username, fotoPerfil }, sem email.
+ *     tags: [Sugestões de ponto]
+ *     parameters:
+ *       - in: query
+ *         name: status
+ *         schema:
+ *           type: string
+ *           enum: [pendente, aprovada, rejeitada]
+ *           default: pendente
+ *       - in: query
+ *         name: pagina
+ *         schema:
+ *           type: integer
+ *           default: 1
+ *       - in: query
+ *         name: porPagina
+ *         schema:
+ *           type: integer
+ *           default: 20
+ *           maximum: 100
+ *     responses:
+ *       200:
+ *         description: Lista paginada, com meta { total, pagina, porPagina }
+ *       400:
+ *         description: VALIDATION_ERROR; status desconhecido
+ *       401:
+ *         description: Token inválido
+ *       403:
+ *         description: SEM_PERMISSAO; a conta não é admin
+ */
+router.get('/', authMiddleware, exigirAdmin, listarParaModeracao);
+
+/**
+ * @swagger
+ * /sugestoes-ponto/{id}/aprovar:
+ *   post:
+ *     summary: Aprovar uma sugestão de ponto (só admin)
+ *     description: >-
+ *       Num único comando, marca a sugestão como aprovada, cria o ponto em
+ *       pontos_de_pesca (com a conta oficial como criadora e a foto como
+ *       fotoCapa) e grava o pontoId na sugestão.
+ *     tags: [Sugestões de ponto]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     responses:
+ *       201:
+ *         description: Ponto criado, no mesmo formato de GET /pontos/{id}
+ *       401:
+ *         description: Token inválido
+ *       403:
+ *         description: SEM_PERMISSAO; a conta não é admin
+ *       404:
+ *         description: SUGESTAO_NAO_ENCONTRADA
+ *       409:
+ *         description: SUGESTAO_JA_MODERADA; já foi aprovada ou rejeitada
+ */
+router.post('/:id/aprovar', authMiddleware, exigirAdmin, aprovar);
+
+/**
+ * @swagger
+ * /sugestoes-ponto/{id}/rejeitar:
+ *   post:
+ *     summary: Rejeitar uma sugestão de ponto (só admin)
+ *     tags: [Sugestões de ponto]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               motivo:
+ *                 type: string
+ *                 maxLength: 500
+ *                 description: Opcional; quem sugeriu vê o motivo em /sugestoes-ponto/minhas
+ *     responses:
+ *       200:
+ *         description: Sugestão rejeitada, no mesmo formato de /sugestoes-ponto/minhas
+ *       400:
+ *         description: VALIDATION_ERROR; motivo com mais de 500 caracteres
+ *       401:
+ *         description: Token inválido
+ *       403:
+ *         description: SEM_PERMISSAO; a conta não é admin
+ *       404:
+ *         description: SUGESTAO_NAO_ENCONTRADA
+ *       409:
+ *         description: SUGESTAO_JA_MODERADA; já foi aprovada ou rejeitada
+ */
+router.post('/:id/rejeitar', authMiddleware, exigirAdmin, rejeitar);
 
 module.exports = router;
