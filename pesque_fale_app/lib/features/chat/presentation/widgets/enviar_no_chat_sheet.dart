@@ -70,7 +70,7 @@ class EnviarNoChatSheet extends StatelessWidget {
     ResultadoEnvio resultado;
     try {
       final enviou = await envio.enviar(
-        conversa: conversa,
+        outroId: conversa.outroId,
         publicacaoId: publicacaoId,
       );
       if (!enviou) return;
@@ -136,7 +136,7 @@ class EnviarNoChatSheet extends StatelessWidget {
           return _ItemDestino(
             key: ValueKey(conversa.id),
             conversa: conversa,
-            enviando: envio.enviandoPara == conversa.id,
+            enviando: envio.enviandoPara == conversa.outroId,
             onTap: envio.enviando ? null : () => _escolher(context, conversa),
           );
         },
