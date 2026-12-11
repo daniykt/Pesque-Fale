@@ -1,5 +1,6 @@
 const pool = require('../../config/database');
 const { emitToUser, emitToFeed } = require('../../config/socket-emitter');
+const { prepararVideo } = require('../videos/videos.service');
 
 // Mesmo formato do feed: colunas da publicação + autor por JOIN. Só nome,
 // username e foto do autor; o email nunca entra aqui.
@@ -111,7 +112,11 @@ async function listar(req, res) {
 
 async function criar(req, res) {
   const autorId = req.usuario.id;
-  const { descricao, imagemUrl, localTexto, avaliacaoNota, pontoId, tags } = req.body;
+  const { descricao, imagemUrl, videoUrl, localTexto, avaliacaoNota, pontoId, tags } = req.body;
+
+  if (videoUrl != null) {
+    return _criarVideo(req, res);
+  }
 
   let publicacao;
   try {
@@ -131,6 +136,65 @@ async function criar(req, res) {
     console.error(err);
     return res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Erro interno no servidor.' });
   }
+
+  return _aposCriar(res, autorId, publicacao);
+}
+
+async function _criarVideo(req, res) {
+  const autorId = req.usuario.id;
+  const { descricao, imagemUrl, videoUrl, localTexto, avaliacaoNota, pontoId, tags } = req.body;
+
+  if (imagemUrl != null) {
+    return res.status(400).json({
+      error: 'VALIDATION_ERROR',
+      message: 'Dados inválidos.',
+      details: [{ field: 'videoUrl', message: 'Envie uma foto ou um vídeo, não os dois.' }],
+    });
+  }
+
+  let video;
+  try {
+    const preparado = await prepararVideo(autorId, videoUrl);
+    if (preparado.erro) return res.status(preparado.erro.status).json(preparado.erro.body);
+    video = preparado.video;
+  } catch (err) {
+    console.error('Falha ao conferir o vídeo da publicação:', err.code, err.message);
+    return res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Erro interno no servidor.' });
+  }
+
+  let publicacao;
+  try {
+    const result = await pool.query(
+      `WITH nova AS (
+         INSERT INTO publicacoes (autor_id, ponto_id, descricao, imagem_url, local_texto, avaliacao_nota, tags,
+                                  video_url, video_public_id, video_duracao, video_largura, video_altura)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+         RETURNING *
+       )
+       SELECT nova.*, u.nome AS autor_nome, u.username AS autor_username, u.foto_perfil AS autor_foto
+       FROM nova
+       JOIN usuarios u ON u.id = nova.autor_id`,
+      [
+        autorId, pontoId ?? null, descricao ?? null, video.capaUrl, localTexto ?? null, avaliacaoNota ?? null, tags ?? [],
+        video.videoUrl, video.publicId, video.duracao, video.largura, video.altura,
+      ]
+    );
+    publicacao = result.rows[0];
+  } catch (err) {
+    if (err.code === '23505') {
+      return res.status(409).json({ error: 'VIDEO_JA_PUBLICADO', message: 'Este vídeo já foi publicado.' });
+    }
+    if (err.code === '42703') {
+      return res.status(503).json({ error: 'VIDEOS_INDISPONIVEIS', message: 'Os vídeos ainda não estão disponíveis.' });
+    }
+    console.error('Falha ao gravar a publicação de vídeo:', err.code, err.message);
+    return res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Erro interno no servidor.' });
+  }
+
+  return _aposCriar(res, autorId, publicacao);
+}
+
+async function _aposCriar(res, autorId, publicacao) {
 
   // A partir daqui a publicação já está no banco. Falha nos emits é só log.
   try {
@@ -231,6 +295,10 @@ function _format(p) {
     curtidasCount: p.curtidas_count,
     comentariosCount: p.comentarios_count,
     jaCurtiu: p.ja_curtiu ?? false,
+    videoUrl: p.video_url ?? null,
+    videoDuracao: p.video_duracao != null ? parseFloat(p.video_duracao) : null,
+    videoLargura: p.video_largura ?? null,
+    videoAltura: p.video_altura ?? null,
     criadoEm: p.criado_em,
     atualizadoEm: p.atualizado_em,
   };
