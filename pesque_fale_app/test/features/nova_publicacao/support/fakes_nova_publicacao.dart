@@ -21,6 +21,7 @@ import 'package:pesque_fale_app/features/pesquisa/data/pontos_repository.dart';
 import 'package:pesque_fale_app/features/pesquisa/domain/filtros_locais.dart';
 import 'package:pesque_fale_app/features/pesquisa/domain/ponto.dart';
 import 'package:pesque_fale_app/features/pesquisa/domain/tipo_ponto.dart';
+import 'package:pesque_fale_app/features/videos/data/videos_repository.dart';
 
 import '../../chat/support/fake_realtime_manager.dart';
 
@@ -232,6 +233,8 @@ NovaPublicacaoProvider novaPublicacaoProvider({
   PublicacoesStore? store,
   Publicacao? resposta,
   SugestaoPontoService? sugestao,
+  VideosRepository? videos,
+  DateTime Function()? agora,
 }) {
   final publicacoesRepo = FakePublicacoesRepository(resposta: resposta);
   return NovaPublicacaoProvider(
@@ -248,5 +251,7 @@ NovaPublicacaoProvider novaPublicacaoProvider({
     ),
     authProvider: auth,
     sugestaoPontoService: sugestao,
+    videosRepository: videos,
+    agora: agora,
   );
 }

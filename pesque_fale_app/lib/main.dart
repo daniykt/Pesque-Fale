@@ -585,6 +585,7 @@ class PesqueFaleApp extends StatelessWidget {
                 feedProvider: ctx.read<FeedProvider>(),
                 authProvider: ctx.read<AuthProvider>(),
                 sugestaoPontoService: ctx.read<SugestaoPontoService>(),
+                videosRepository: ctx.read<VideosRepository>(),
               )..carregarSugestao(),
               child: const NovaPublicacaoPage(),
             ),

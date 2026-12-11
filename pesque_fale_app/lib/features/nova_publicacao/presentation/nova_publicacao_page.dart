@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../shared/widgets/app_snackbar.dart';
+import '../../videos/data/leitor_video_local.dart';
+import '../../videos/domain/video_escolhido.dart';
 import '../providers/nova_publicacao_provider.dart';
 import 'widgets/botao_publicar.dart';
 import 'widgets/campo_avaliacao.dart';
@@ -12,11 +14,16 @@ import 'widgets/campo_descricao.dart';
 import 'widgets/campo_foto.dart';
 import 'widgets/campo_local.dart';
 import 'widgets/campo_tags.dart';
+import 'widgets/campo_video.dart';
+import 'widgets/progresso_envio_video.dart';
 import 'widgets/selecao_ponto_bottom_sheet.dart';
+import 'widgets/seletor_tipo_midia.dart';
 import 'widgets/sugestao_ponto.dart';
 
 class NovaPublicacaoPage extends StatelessWidget {
-  const NovaPublicacaoPage({super.key});
+  const NovaPublicacaoPage({super.key, this.escolherVideo});
+
+  final Future<VideoEscolhido?> Function()? escolherVideo;
 
   @override
   Widget build(BuildContext context) {
@@ -39,12 +46,31 @@ class NovaPublicacaoPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const _LabelObrigatorio(texto: 'Foto'),
-                CampoFoto(
-                  foto: provider.fotoBytes,
-                  onEscolher: () => _escolherFoto(context, provider),
-                  onRemover: () => provider.setFoto(),
-                ),
+                if (provider.videosDisponiveis) ...[
+                  SeletorTipoMidia(
+                    tipo: provider.tipoMidia,
+                    habilitado: provider.status != StatusPublicacao.enviando,
+                    onChanged: provider.setTipoMidia,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                ],
+                if (provider.tipoMidia == TipoMidia.video) ...[
+                  const _LabelObrigatorio(texto: 'Vídeo'),
+                  CampoVideo(
+                    video: provider.video,
+                    lendo: provider.lendoVideo,
+                    habilitado: provider.status != StatusPublicacao.enviando,
+                    onEscolher: () => _escolherVideo(context, provider),
+                    onRemover: () => provider.setVideo(null),
+                  ),
+                ] else ...[
+                  const _LabelObrigatorio(texto: 'Foto'),
+                  CampoFoto(
+                    foto: provider.fotoBytes,
+                    onEscolher: () => _escolherFoto(context, provider),
+                    onRemover: () => provider.setFoto(),
+                  ),
+                ],
                 const SizedBox(height: 24),
                 const _LabelObrigatorio(texto: 'Local'),
                 if (provider.pontoSugerido case final sugerido?
@@ -90,6 +116,16 @@ class NovaPublicacaoPage extends StatelessWidget {
                   enviando: provider.status == StatusPublicacao.enviando,
                   onPressed: () => _publicar(context, provider),
                 ),
+                if (provider.progressoEnvio case final progresso?) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  ProgressoEnvioVideo(
+                    progresso: progresso,
+                    conferindo: provider.conferindoVideo,
+                    onCancelar: provider.podeCancelarEnvio
+                        ? provider.cancelarEnvio
+                        : null,
+                  ),
+                ],
                 const SizedBox(height: 16),
               ],
             ),
@@ -118,6 +154,18 @@ class NovaPublicacaoPage extends StatelessWidget {
     }
   }
 
+  Future<void> _escolherVideo(
+    BuildContext context,
+    NovaPublicacaoProvider provider,
+  ) async {
+    final problema = await provider.escolherVideo(
+      escolherVideo ?? const LeitorVideoLocal().escolher,
+    );
+    if (problema != null && context.mounted) {
+      AppSnackbar.showError(context, problema);
+    }
+  }
+
   Future<void> _selecionarPonto(
     BuildContext context,
     NovaPublicacaoProvider provider,
@@ -135,6 +183,8 @@ class NovaPublicacaoPage extends StatelessWidget {
     if (publicacao != null) {
       Navigator.of(context).pop();
       AppSnackbar.showSuccess(context, 'Publicação enviada!');
+    } else if (provider.envioCancelado) {
+      AppSnackbar.showInfo(context, 'Envio do vídeo cancelado.');
     } else if (provider.mensagemErro != null) {
       AppSnackbar.showError(context, provider.mensagemErro!);
     }
