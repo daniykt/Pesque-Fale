@@ -116,6 +116,10 @@ import 'features/notificacoes/providers/notificacoes_provider.dart';
 import 'features/ponto_detalhe/presentation/ponto_detalhe_page.dart';
 import 'features/ponto_detalhe/providers/ponto_detalhe_provider.dart';
 import 'features/sobre/presentation/sobre_page.dart';
+import 'features/sugerir_ponto/data/sugestoes_ponto_api_client.dart';
+import 'features/sugerir_ponto/data/sugestoes_ponto_repository.dart';
+import 'features/sugerir_ponto/data/sugestoes_ponto_repository_http.dart';
+import 'features/sugerir_ponto/data/sugestoes_ponto_repository_mock.dart';
 import 'features/tour/domain/tour_status_storage.dart';
 import 'features/tour/providers/tour_provider.dart';
 
@@ -169,6 +173,16 @@ void main() {
       ? AvaliacoesRepositoryMock()
       : AvaliacoesRepositoryHttp(
           apiClient: AvaliacoesApiClient(
+            baseUrl: AppConfig.apiBaseUrl,
+            tokenStorage: tokenStorage,
+            clienteAutenticado: clienteAutenticado,
+          ),
+        );
+
+  final SugestoesPontoRepository sugestoesPontoRepository = AppConfig.useMock
+      ? SugestoesPontoRepositoryMock()
+      : SugestoesPontoRepositoryHttp(
+          apiClient: SugestoesPontoApiClient(
             baseUrl: AppConfig.apiBaseUrl,
             tokenStorage: tokenStorage,
             clienteAutenticado: clienteAutenticado,
@@ -364,6 +378,9 @@ void main() {
           ),
         ),
         Provider<AvaliacoesRepository>.value(value: avaliacoesRepository),
+        Provider<SugestoesPontoRepository>.value(
+          value: sugestoesPontoRepository,
+        ),
         ChangeNotifierProvider(
           create: (_) =>
               PesquisaLocaisProvider(repository: pontosRepository)

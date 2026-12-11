@@ -12,6 +12,8 @@ class AuthRepositoryMock implements AuthRepository {
   static const _delay = Duration(milliseconds: 800);
   static const _emailExistente = 'existente@teste.com';
   static const _emailErro = 'erro@teste.com';
+  static const _emailAdmin = 'admin@teste.com';
+  static const tokenAdmin = 'mock_admin_access_token';
 
   @override
   Future<AuthResult> cadastrar({
@@ -58,14 +60,16 @@ class AuthRepositoryMock implements AuthRepository {
       throw const InternalServerException();
     }
 
+    final admin = email == _emailAdmin;
     final result = AuthResult(
-      accessToken: 'mock_access_token',
+      accessToken: admin ? tokenAdmin : 'mock_access_token',
       refreshToken: 'mock_refresh_token',
       usuario: Usuario(
         id: 'mock-id',
         nome: 'Usuário Mock',
         email: email,
         onboardingConcluido: false,
+        role: admin ? 'admin' : 'usuario',
       ),
     );
     await tokenStorage.saveTokens(
