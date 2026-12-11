@@ -57,6 +57,9 @@ class ConfiguracoesPage extends StatelessWidget {
     final themeProvider = context.watch<ThemeProvider>();
     final preferenciasProvider = context.watch<PreferenciasProvider>();
     final colors = Theme.of(context).extension<AppColors>()!;
+    final isAdmin = context.select<AuthProvider, bool>(
+      (auth) => auth.usuario?.isAdmin ?? false,
+    );
 
     return Scaffold(
       appBar: AppBar(title: const Text('Configurações')),
@@ -129,6 +132,22 @@ class ConfiguracoesPage extends StatelessWidget {
               ),
             ],
           ),
+          if (isAdmin)
+            ConfiguracoesSecao(
+              titulo: 'Moderação',
+              itens: [
+                ListTile(
+                  leading: const Icon(Icons.fact_check_outlined),
+                  title: const Text('Sugestões de pontos'),
+                  subtitle: const Text('Aprove ou recuse os locais sugeridos.'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.pushNamed(
+                    context,
+                    '/pontos/sugestoes/moderacao',
+                  ),
+                ),
+              ],
+            ),
           ConfiguracoesSecao(
             titulo: 'Sobre',
             itens: [

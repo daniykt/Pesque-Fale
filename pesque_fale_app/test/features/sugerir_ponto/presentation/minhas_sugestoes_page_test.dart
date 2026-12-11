@@ -7,6 +7,8 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:pesque_fale_app/core/theme/app_theme.dart';
 import 'package:pesque_fale_app/core/theme/theme_provider.dart';
+import 'package:pesque_fale_app/features/auth/data/auth_repository_mock.dart';
+import 'package:pesque_fale_app/features/auth/providers/auth_provider.dart';
 import 'package:pesque_fale_app/features/configuracoes/presentation/configuracoes_page.dart';
 import 'package:pesque_fale_app/features/configuracoes/providers/preferencias_provider.dart';
 import 'package:pesque_fale_app/features/pesquisa/domain/tipo_ponto.dart';
@@ -18,6 +20,7 @@ import 'package:pesque_fale_app/features/sugerir_ponto/presentation/widgets/bota
 import 'package:pesque_fale_app/features/sugerir_ponto/providers/minhas_sugestoes_provider.dart';
 import 'package:pesque_fale_app/shared/widgets/imagem_placeholder.dart';
 
+import '../../auth/support/fake_token_storage.dart';
 import '../support/fake_sugestoes_ponto_repository.dart';
 
 final _pendente = SugestaoPonto(
@@ -284,6 +287,11 @@ void main() {
         providers: [
           ChangeNotifierProvider(create: (_) => ThemeProvider()),
           ChangeNotifierProvider(create: (_) => PreferenciasProvider()),
+          ChangeNotifierProvider(
+            create: (_) => AuthProvider(
+              repository: AuthRepositoryMock(tokenStorage: FakeTokenStorage()),
+            ),
+          ),
         ],
         child: MaterialApp(
           theme: AppTheme.light,
