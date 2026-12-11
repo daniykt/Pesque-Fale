@@ -9,6 +9,7 @@ import 'package:pesque_fale_app/features/push/data/dispositivos_exceptions.dart'
 import 'package:pesque_fale_app/features/push/data/dispositivos_repository.dart';
 import 'package:pesque_fale_app/features/push/data/permissao_push_storage.dart';
 import 'package:pesque_fale_app/features/push/data/push_service.dart';
+import 'package:pesque_fale_app/features/push/domain/destino_push.dart';
 import 'package:pesque_fale_app/features/push/providers/push_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -53,6 +54,9 @@ class _FakePushService implements PushService {
   String? token = 'token-1';
   Completer<bool>? permissaoPendente;
   final renovacoes = StreamController<String>.broadcast();
+  final toquesController = StreamController<Map<String, String>>.broadcast();
+  Map<String, String>? inicial;
+  int leiturasDoInicial = 0;
 
   @override
   Future<bool> iniciar() async => inicia;
@@ -76,6 +80,15 @@ class _FakePushService implements PushService {
 
   @override
   Future<void> apagarToken() async => eventos.add('apagarToken');
+
+  @override
+  Stream<Map<String, String>> get toques => toquesController.stream;
+
+  @override
+  Future<Map<String, String>?> toqueInicial() async {
+    leiturasDoInicial++;
+    return inicial;
+  }
 }
 
 class _FakeDispositivosRepository implements DispositivosRepository {
@@ -344,6 +357,176 @@ void main() {
     await Future<void>.delayed(Duration.zero);
 
     expect(eventos, ['logout']);
+  });
+
+  group('toque no push', () {
+    late List<DestinoPush> abertos;
+
+    void abrir(DestinoPush destino) => abertos.add(destino);
+
+    setUp(() => abertos = []);
+
+    Map<String, String> seguiu({String para = 'eu'}) => {
+      'tipo': 'seguindo',
+      'para': para,
+      'deId': 'ana',
+    };
+
+    test(
+      'app aberto pelo push abre o destino quando a home fica pronta',
+      () async {
+        service.inicial = seguiu();
+        await entrar();
+        push.prepararNavegacao(abrir);
+
+        await push.aoEntrarNaHome();
+
+        expect(abertos.single, isA<DestinoPerfil>());
+        expect((abertos.single as DestinoPerfil).usuarioId, 'ana');
+      },
+    );
+
+    test('push de outra conta é ignorado', () async {
+      service.inicial = seguiu(para: 'outra-conta');
+      await entrar();
+      push.prepararNavegacao(abrir);
+
+      await push.aoEntrarNaHome();
+
+      expect(abertos, isEmpty);
+    });
+
+    test('o toque inicial é lido uma vez só', () async {
+      service.inicial = seguiu();
+      await entrar();
+      push.prepararNavegacao(abrir);
+      await push.aoEntrarNaHome();
+      await auth.signOut();
+
+      await entrar();
+      await push.aoEntrarNaHome();
+
+      expect(service.leiturasDoInicial, 1);
+      expect(abertos, hasLength(1));
+    });
+
+    test('toque com a home aberta abre na hora', () async {
+      await entrar();
+      push.prepararNavegacao(abrir);
+      await push.aoEntrarNaHome();
+
+      service.toquesController.add({
+        'tipo': 'comentario',
+        'para': 'eu',
+        'postId': 'post-1',
+      });
+      await Future<void>.delayed(Duration.zero);
+
+      expect((abertos.single as DestinoPublicacao).postId, 'post-1');
+    });
+
+    test('toque com dados inválidos é ignorado', () async {
+      await entrar();
+      push.prepararNavegacao(abrir);
+      await push.aoEntrarNaHome();
+
+      service.toquesController.add({'tipo': 'curtida', 'para': 'eu'});
+      await Future<void>.delayed(Duration.zero);
+
+      expect(abertos, isEmpty);
+    });
+
+    test('destino espera a home ficar pronta', () async {
+      await entrar();
+      await push.aoEntrarNaHome();
+
+      service.toquesController.add(seguiu());
+      await Future<void>.delayed(Duration.zero);
+      expect(abertos, isEmpty);
+
+      push.prepararNavegacao(abrir);
+
+      expect(abertos, hasLength(1));
+    });
+
+    test('toque sem login espera o login da mesma conta', () async {
+      await entrar();
+      await push.aoEntrarNaHome();
+      await auth.signOut();
+
+      service.toquesController.add(seguiu());
+      await Future<void>.delayed(Duration.zero);
+      push.prepararNavegacao(abrir);
+      expect(abertos, isEmpty);
+
+      await entrar();
+      await push.aoEntrarNaHome();
+
+      expect(abertos, hasLength(1));
+    });
+
+    test('toque sem login para outra conta é descartado no login', () async {
+      await entrar();
+      await push.aoEntrarNaHome();
+      await auth.signOut();
+
+      service.toquesController.add(seguiu(para: 'outra-conta'));
+      await Future<void>.delayed(Duration.zero);
+      await entrar();
+      push.prepararNavegacao(abrir);
+      await push.aoEntrarNaHome();
+
+      expect(abertos, isEmpty);
+    });
+
+    test('home fechada solta a navegação', () async {
+      await entrar();
+      push.prepararNavegacao(abrir);
+      await push.aoEntrarNaHome();
+      push.soltarNavegacao(abrir);
+
+      service.toquesController.add(seguiu());
+      await Future<void>.delayed(Duration.zero);
+
+      expect(abertos, isEmpty);
+    });
+
+    test('soltar outra navegação não solta a atual', () async {
+      await entrar();
+      push.prepararNavegacao(abrir);
+      await push.aoEntrarNaHome();
+      push.soltarNavegacao((_) {});
+
+      service.toquesController.add(seguiu());
+      await Future<void>.delayed(Duration.zero);
+
+      expect(abertos, hasLength(1));
+    });
+
+    test('Firebase indisponível não lê toques', () async {
+      service.inicia = false;
+      service.inicial = seguiu();
+      await entrar();
+      push.prepararNavegacao(abrir);
+
+      await push.aoEntrarNaHome();
+
+      expect(service.leiturasDoInicial, 0);
+      expect(abertos, isEmpty);
+    });
+
+    test('dispose para de ouvir os toques', () async {
+      await entrar();
+      push.prepararNavegacao(abrir);
+      await push.aoEntrarNaHome();
+      push.dispose();
+
+      service.toquesController.add(seguiu());
+      await Future<void>.delayed(Duration.zero);
+
+      expect(abertos, isEmpty);
+      expect(service.toquesController.hasListener, isFalse);
+    });
   });
 }
 

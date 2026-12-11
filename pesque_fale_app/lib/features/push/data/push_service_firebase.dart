@@ -69,6 +69,28 @@ class PushServiceFirebase implements PushService {
     } catch (_) {}
   }
 
+  @override
+  Stream<Map<String, String>> get toques => _messaging == null
+      ? const Stream.empty()
+      : FirebaseMessaging.onMessageOpenedApp.map((m) => _dados(m.data));
+
+  @override
+  Future<Map<String, String>?> toqueInicial() async {
+    final messaging = _messaging;
+    if (messaging == null) return null;
+    try {
+      final mensagem = await messaging.getInitialMessage();
+      return mensagem == null ? null : _dados(mensagem.data);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Map<String, String> _dados(Map<String, dynamic> data) => {
+    for (final e in data.entries)
+      if (e.value != null) e.key: e.value.toString(),
+  };
+
   bool _autorizado(NotificationSettings settings) =>
       settings.authorizationStatus == AuthorizationStatus.authorized ||
       settings.authorizationStatus == AuthorizationStatus.provisional;

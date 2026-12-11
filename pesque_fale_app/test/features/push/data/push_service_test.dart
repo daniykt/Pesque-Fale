@@ -16,6 +16,8 @@ void main() {
       expect(await service.obterToken(), isNull);
       expect(await service.tokenRenovado.isEmpty, isTrue);
       await service.apagarToken();
+      expect(await service.toques.isEmpty, isTrue);
+      expect(await service.toqueInicial(), isNull);
     },
   );
 
@@ -31,6 +33,8 @@ void main() {
       expect(await service.obterToken(), isNull);
       expect(await service.tokenRenovado.isEmpty, isTrue);
       await service.apagarToken();
+      expect(await service.toques.isEmpty, isTrue);
+      expect(await service.toqueInicial(), isNull);
     },
   );
 }

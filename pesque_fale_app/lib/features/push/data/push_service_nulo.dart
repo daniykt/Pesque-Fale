@@ -20,4 +20,10 @@ class PushServiceNulo implements PushService {
 
   @override
   Future<void> apagarToken() async {}
+
+  @override
+  Stream<Map<String, String>> get toques => const Stream.empty();
+
+  @override
+  Future<Map<String, String>?> toqueInicial() async => null;
 }
