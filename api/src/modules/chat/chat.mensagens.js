@@ -1,5 +1,6 @@
 const pool = require('../../config/database');
 const { emitToUser } = require('../../config/socket-emitter');
+const { dispararPushDeMensagem } = require('../push/push.service');
 
 const TEXTO_PUBLICACAO_COMPARTILHADA = 'Compartilhou uma publicação';
 const TEXTO_IMAGEM = 'Enviou uma foto';
@@ -127,6 +128,8 @@ async function emitirAvisosDaConversa(chatId, remetenteId, mensagemFormatada) {
   } catch (err) {
     console.error('[chat] erro pós-insert, mensagem já salva:', err);
   }
+
+  dispararPushDeMensagem(destinatarioId, mensagemFormatada);
 }
 
 module.exports = {

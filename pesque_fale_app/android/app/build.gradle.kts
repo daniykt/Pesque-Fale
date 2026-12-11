@@ -7,6 +7,10 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 // Assinatura de release (Task 10.1). O build-apk.yml gera android/key.properties
 // a partir dos secrets do GitHub. Sem o arquivo (build local), o release usa a
 // chave de debug, então o APK local não atualiza por cima do APK do CI.

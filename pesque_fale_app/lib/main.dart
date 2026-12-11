@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
@@ -114,6 +115,14 @@ import 'features/notificacoes/data/notificacoes_repository_mock.dart';
 import 'features/notificacoes/providers/badge_notificacoes_provider.dart';
 import 'features/notificacoes/providers/notificacoes_provider.dart';
 import 'features/ponto_detalhe/presentation/ponto_detalhe_page.dart';
+import 'features/push/data/dispositivos_api_client.dart';
+import 'features/push/data/dispositivos_repository.dart';
+import 'features/push/data/dispositivos_repository_http.dart';
+import 'features/push/data/dispositivos_repository_mock.dart';
+import 'features/push/data/push_service.dart';
+import 'features/push/data/push_service_firebase.dart';
+import 'features/push/data/push_service_nulo.dart';
+import 'features/push/providers/push_provider.dart';
 import 'features/ponto_detalhe/providers/ponto_detalhe_provider.dart';
 import 'features/sobre/presentation/sobre_page.dart';
 import 'features/sugerir_ponto/data/sugestoes_ponto_api_client.dart';
@@ -306,6 +315,23 @@ void main() {
           ),
         );
 
+  final DispositivosRepository dispositivosRepository = AppConfig.useMock
+      ? DispositivosRepositoryMock()
+      : DispositivosRepositoryHttp(
+          apiClient: DispositivosApiClient(
+            baseUrl: AppConfig.apiBaseUrl,
+            tokenStorage: tokenStorage,
+            clienteAutenticado: clienteAutenticado,
+          ),
+        );
+
+  final PushService pushService =
+      AppConfig.useMock ||
+          kIsWeb ||
+          defaultTargetPlatform != TargetPlatform.android
+      ? const PushServiceNulo()
+      : PushServiceFirebase();
+
   final ClimaRepository climaRepository = AppConfig.useMock
       ? ClimaRepositoryMock()
       : ClimaRepositoryHttp(apiClient: ClimaApiClient());
@@ -472,6 +498,14 @@ void main() {
           ),
           update: (context, auth, realtime, previous) =>
               previous!..reagirAuth(auth),
+        ),
+        Provider<PushProvider>(
+          create: (ctx) => PushProvider(
+            service: pushService,
+            repository: dispositivosRepository,
+            authProvider: ctx.read<AuthProvider>(),
+          ),
+          dispose: (_, push) => push.dispose(),
         ),
         Provider<TourStatusStorage>(create: (_) => TourStatusStorage()),
         ChangeNotifierProvider<TourProvider>(

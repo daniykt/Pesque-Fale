@@ -10,6 +10,9 @@ import '../../features/notificacoes/presentation/notificacoes_page.dart';
 import '../../features/notificacoes/providers/badge_notificacoes_provider.dart';
 import '../../features/perfil/presentation/perfil_page.dart';
 import '../../features/pesquisa/presentation/pesquisa_page.dart';
+import '../../features/push/domain/destino_push.dart';
+import '../../features/push/presentation/abrir_destino_push.dart';
+import '../../features/push/providers/push_provider.dart';
 import '../../features/tour/presentation/widgets/tour_overlay.dart';
 import '../../features/tour/providers/tour_provider.dart';
 import '../../shared/widgets/app_bottom_nav.dart';
@@ -32,6 +35,30 @@ class MainShell extends StatefulWidget {
 
 class MainShellState extends State<MainShell> {
   int _currentIndex = 0;
+  PushProvider? _push;
+
+  @override
+  void initState() {
+    super.initState();
+    _push = context.read<PushProvider?>();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _push
+        ?..prepararNavegacao(_abrirDestinoPush)
+        ..aoEntrarNaHome();
+    });
+  }
+
+  @override
+  void dispose() {
+    _push?.soltarNavegacao(_abrirDestinoPush);
+    super.dispose();
+  }
+
+  void _abrirDestinoPush(DestinoPush destino) {
+    final navigator = Navigator.maybeOf(context);
+    if (navigator != null) abrirDestinoPush(navigator, destino);
+  }
 
   static const _titles = ['Início', 'Pesquisa', 'Chat', 'Alertas', 'Perfil'];
 

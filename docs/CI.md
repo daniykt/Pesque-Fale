@@ -113,6 +113,21 @@ O passo "Conferir assinatura do APK" falha se o APK sair assinado com qualquer o
 - Para conferir o SHA-256 localmente: `keytool -J-Duser.language=en -list -v -keystore <arquivo>.jks -alias pesquefale`. O `-J-Duser.language=en` é necessário porque a tradução pt-BR do keytool trava ao imprimir o certificado.
 - Build local sem `android/key.properties` usa a chave de debug: esse APK não instala por cima do APK do CI.
 
+### Firebase (notificações push)
+
+O push usa o Firebase Cloud Messaging. A configuração do app Android fica no arquivo `pesque_fale_app/android/app/google-services.json`, que **não vai para o repositório** (está no `.gitignore`).
+
+| Secret | O que guarda |
+|---|---|
+| `GOOGLE_SERVICES_JSON_BASE64` | O `google-services.json` do projeto no Firebase, em base64 |
+
+- O passo "Configurar o Firebase" decodifica o secret para `android/app/google-services.json` antes do build. Se o secret faltar, o job falha: um APK oficial nunca sai sem push.
+- O passo "Conferir o Firebase no APK" falha se o build não aplicou a configuração do Firebase.
+- Quem cadastra o secret é um administrador do repositório (Settings → Secrets and variables → Actions). O arquivo é baixado no console do Firebase (Configurações do projeto → Seus apps → Android `com.pesqueefale.pesque_fale_app`).
+- Para gerar o valor do secret a partir do arquivo: `base64 -w 0 google-services.json` (no PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("google-services.json"))`).
+- **Sem o arquivo** (quem clona o repositório): o `build.gradle.kts` só aplica o plugin do Google Services quando o arquivo existe. O `flutter build apk` passa, o app roda sem push, e a web com o mock funciona como antes.
+- O lado da API usa outra credencial, a conta de serviço (`FIREBASE_SERVICE_ACCOUNT`), configurada só no Render e no `.env` local. Ela nunca entra no GitHub.
+
 ---
 
 ## Como saber se o CI passou
