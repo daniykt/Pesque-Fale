@@ -1,11 +1,13 @@
 const pool = require('../../config/database');
 const { emitToUser, emitToFeed } = require('../../config/socket-emitter');
-const { prepararVideo } = require('../videos/videos.service');
+const { prepararVideo, apagarVideo } = require('../videos/videos.service');
 
 // Mesmo formato do feed: colunas da publicação + autor por JOIN. Só nome,
 // username e foto do autor; o email nunca entra aqui.
 const COLUNAS_PUBLICACAO = `p.id, p.autor_id, p.ponto_id, p.descricao, p.imagem_url, p.local_texto,
                 p.avaliacao_nota, p.tags, p.curtidas_count, p.comentarios_count, p.criado_em, p.atualizado_em,
+                to_jsonb(p) ->> 'video_url' AS video_url, to_jsonb(p) ->> 'video_duracao' AS video_duracao,
+                to_jsonb(p) ->> 'video_largura' AS video_largura, to_jsonb(p) ->> 'video_altura' AS video_altura,
                 u.nome AS autor_nome, u.username AS autor_username, u.foto_perfil AS autor_foto`;
 
 const FROM_PUBLICACAO = 'FROM publicacoes p JOIN usuarios u ON u.id = p.autor_id';
@@ -66,6 +68,15 @@ async function listar(req, res) {
   const offset = (pagina - 1) * porPagina;
   const seguindo = req.query.seguindo === 'true';
   const usuarioId = req.usuario?.id ?? null;
+  const { tipo } = req.query;
+
+  if (tipo !== undefined && tipo !== 'video') {
+    return res.status(400).json({
+      error: 'VALIDATION_ERROR',
+      message: 'Dados inválidos.',
+      details: [{ field: 'tipo', message: 'Use tipo=video ou não envie o filtro.' }],
+    });
+  }
 
   if (seguindo && !usuarioId) {
     return res.status(401).json({ error: 'TOKEN_INVALIDO', message: 'Faça login para ver publicações de quem você segue.' });
@@ -78,6 +89,10 @@ async function listar(req, res) {
   if (seguindo) {
     conditions.push(`p.autor_id IN (SELECT seguido_id FROM usuario_seguidores WHERE seguidor_id = $${i++})`);
     whereValues.push(usuarioId);
+  }
+
+  if (tipo === 'video') {
+    conditions.push('p.video_url IS NOT NULL');
   }
 
   const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
@@ -105,6 +120,9 @@ async function listar(req, res) {
       meta: { total: parseInt(total.rows[0].count), pagina, porPagina },
     });
   } catch (err) {
+    if (tipo === 'video' && err.code === '42703') {
+      return res.status(503).json({ error: 'VIDEOS_INDISPONIVEIS', message: 'Os vídeos ainda não estão disponíveis.' });
+    }
     console.error(err);
     return res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Erro interno no servidor.' });
   }
@@ -255,6 +273,7 @@ async function deletar(req, res) {
   const { id } = req.params;
   const usuarioId = req.usuario.id;
 
+  let videoPublicId = null;
   try {
     const existe = await pool.query('SELECT autor_id FROM publicacoes WHERE id = $1', [id]);
     if (existe.rows.length === 0) {
@@ -264,7 +283,11 @@ async function deletar(req, res) {
       return res.status(403).json({ error: 'FORBIDDEN', message: 'Você não tem permissão para deletar esta publicação.' });
     }
 
-    await pool.query('DELETE FROM publicacoes WHERE id = $1', [id]);
+    const apagada = await pool.query(
+      "DELETE FROM publicacoes p WHERE p.id = $1 RETURNING to_jsonb(p) ->> 'video_public_id' AS video_public_id",
+      [id]
+    );
+    videoPublicId = apagada.rows[0]?.video_public_id ?? null;
   } catch (err) {
     console.error(err);
     return res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Erro interno no servidor.' });
@@ -274,6 +297,10 @@ async function deletar(req, res) {
     emitToFeed('publicacao_removida', { publicacaoId: id, autorId: usuarioId });
   } catch (err) {
     console.error('[publicacoes] erro ao emitir publicacao_removida:', err);
+  }
+
+  if (videoPublicId) {
+    await apagarVideo(videoPublicId);
   }
 
   return res.status(204).send();
@@ -297,8 +324,8 @@ function _format(p) {
     jaCurtiu: p.ja_curtiu ?? false,
     videoUrl: p.video_url ?? null,
     videoDuracao: p.video_duracao != null ? parseFloat(p.video_duracao) : null,
-    videoLargura: p.video_largura ?? null,
-    videoAltura: p.video_altura ?? null,
+    videoLargura: p.video_largura != null ? parseInt(p.video_largura, 10) : null,
+    videoAltura: p.video_altura != null ? parseInt(p.video_altura, 10) : null,
     criadoEm: p.criado_em,
     atualizadoEm: p.atualizado_em,
   };

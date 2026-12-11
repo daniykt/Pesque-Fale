@@ -19,6 +19,12 @@ const router = Router();
  *           type: boolean
  *         description: true para ver só publicações de quem você segue
  *       - in: query
+ *         name: tipo
+ *         schema:
+ *           type: string
+ *           enum: [video]
+ *         description: video para listar só publicações de vídeo (página de vídeos). Combina com seguindo.
+ *       - in: query
  *         name: pagina
  *         schema:
  *           type: integer
@@ -30,7 +36,14 @@ const router = Router();
  *           default: 20
  *     responses:
  *       200:
- *         description: Lista paginada de publicações
+ *         description: >-
+ *           Lista paginada de publicações. Publicações de vídeo vêm com
+ *           videoUrl, videoDuracao, videoLargura e videoAltura preenchidos e a
+ *           capa do vídeo em imagemUrl; nas de foto esses campos são null.
+ *       400:
+ *         description: tipo diferente de video (VALIDATION_ERROR)
+ *       503:
+ *         description: tipo=video sem a migration 014 (VIDEOS_INDISPONIVEIS)
  */
 router.get('/', authOpcional, listar);
 
@@ -110,6 +123,22 @@ router.get('/', authOpcional, listar);
  *                       type: boolean
  *                       description: false quando não autenticado.
  *                       example: true
+ *                     videoUrl:
+ *                       type: string
+ *                       nullable: true
+ *                       description: Endereço de entrega do vídeo (mp4). Null em publicação de foto; a capa fica em imagemUrl.
+ *                     videoDuracao:
+ *                       type: number
+ *                       nullable: true
+ *                       example: 12.4
+ *                     videoLargura:
+ *                       type: integer
+ *                       nullable: true
+ *                       example: 720
+ *                     videoAltura:
+ *                       type: integer
+ *                       nullable: true
+ *                       example: 1280
  *                     criadoEm:
  *                       type: string
  *                       format: date-time
@@ -120,6 +149,7 @@ router.get('/', authOpcional, listar);
  *         description: Publicação não encontrada (PUBLICACAO_NAO_ENCONTRADA)
  *   delete:
  *     summary: Deletar publicação (só o autor)
+ *     description: Se a publicação for de vídeo, o vídeo também é apagado no Cloudinary.
  *     tags: [Publicações]
  *     parameters:
  *       - in: path
