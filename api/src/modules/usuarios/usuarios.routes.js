@@ -3,6 +3,7 @@ const {
   getPerfil, getMe, updateMe, checkUsername,
   seguir, deixarDeSeguir, getSeguidores, getSeguindo, buscar
 } = require('./usuarios.controller');
+const { registrarDispositivo, removerDispositivo } = require('../push/dispositivos.controller');
 const authMiddleware = require('../../middlewares/auth.middleware');
 const authOpcional = require('../../middlewares/auth-opcional.middleware');
 const { listarPorUsuario } = require('../publicacoes/publicacoes.controller');
@@ -98,6 +99,68 @@ router.get('/me', authMiddleware, getMe);
  *           usuário.
  */
 router.patch('/me', authMiddleware, updateMe);
+
+/**
+ * @swagger
+ * /usuarios/me/dispositivos:
+ *   put:
+ *     summary: Registrar o aparelho para receber notificações push
+ *     description: >-
+ *       Guarda o token do Firebase Cloud Messaging do aparelho. Se o mesmo
+ *       token já estiver registrado, inclusive por outra conta (aparelho que
+ *       trocou de dono), ele passa para a conta autenticada.
+ *     tags: [Usuários]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [token, plataforma]
+ *             properties:
+ *               token:
+ *                 type: string
+ *                 maxLength: 4096
+ *                 description: Token do FCM do aparelho.
+ *               plataforma:
+ *                 type: string
+ *                 enum: [android]
+ *     responses:
+ *       204:
+ *         description: Aparelho registrado.
+ *       400:
+ *         description: VALIDATION_ERROR — token ausente, vazio ou longo demais, ou plataforma diferente de android.
+ *       401:
+ *         description: Token de acesso inválido.
+ *       503:
+ *         description: PUSH_INDISPONIVEL — o banco ainda não tem a tabela de dispositivos (migration 013).
+ *   delete:
+ *     summary: Parar de receber notificações push neste aparelho
+ *     description: >-
+ *       Remove o token se ele pertencer à conta autenticada. Responde 204
+ *       também quando o token não existe ou é de outra conta, sem apagar nada.
+ *     tags: [Usuários]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [token]
+ *             properties:
+ *               token:
+ *                 type: string
+ *                 maxLength: 4096
+ *     responses:
+ *       204:
+ *         description: Pronto. Nada é devolvido.
+ *       400:
+ *         description: VALIDATION_ERROR — token ausente, vazio ou longo demais.
+ *       401:
+ *         description: Token de acesso inválido.
+ */
+router.put('/me/dispositivos', authMiddleware, registrarDispositivo);
+router.delete('/me/dispositivos', authMiddleware, removerDispositivo);
 
 /**
  * @swagger
