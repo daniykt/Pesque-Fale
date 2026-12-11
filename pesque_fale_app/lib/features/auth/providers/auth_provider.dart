@@ -25,6 +25,8 @@ class AuthProvider extends ChangeNotifier {
   final SessaoRepository? sessaoRepository;
   final RenovadorSessao? renovador;
 
+  Future<void> Function()? antesDeSair;
+
   AuthStatus _status = AuthStatus.idle;
   String? _errorMessage;
   Map<String, String> _fieldErrors = const {};
@@ -90,6 +92,12 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> signOut() async {
+    final antesDeSair = this.antesDeSair;
+    if (antesDeSair != null) {
+      try {
+        await antesDeSair();
+      } catch (_) {}
+    }
     await repository.logout();
     _limparSessao();
     notifyListeners();
