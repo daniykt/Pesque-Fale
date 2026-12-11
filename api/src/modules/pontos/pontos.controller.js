@@ -221,4 +221,4 @@ function _format(p) {
   };
 }
 
-module.exports = { criar, listar, buscarPorId, atualizar, deletar };
+module.exports = { criar, listar, buscarPorId, atualizar, deletar, formatarPonto: _format };

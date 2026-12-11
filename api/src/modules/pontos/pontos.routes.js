@@ -1,6 +1,7 @@
 const { Router } = require('express');
 const { criar, listar, buscarPorId, atualizar, deletar } = require('./pontos.controller');
 const authMiddleware = require('../../middlewares/auth.middleware');
+const exigirAdmin = require('../../middlewares/exigir-admin.middleware');
 
 const router = Router();
 
@@ -114,7 +115,10 @@ router.delete('/:id', authMiddleware, deletar);
  * @swagger
  * /pontos:
  *   post:
- *     summary: Criar ponto de pesca
+ *     summary: Criar ponto de pesca (só admin)
+ *     description: >-
+ *       Só contas com role admin. Quem não é admin sugere o ponto em
+ *       POST /sugestoes-ponto.
  *     tags: [Pontos de Pesca]
  *     requestBody:
  *       required: true
@@ -151,7 +155,11 @@ router.delete('/:id', authMiddleware, deletar);
  *     responses:
  *       201:
  *         description: Ponto criado
+ *       401:
+ *         description: Token inválido
+ *       403:
+ *         description: Sem permissão (SEM_PERMISSAO); a conta não é admin
  */
-router.post('/', authMiddleware, criar);
+router.post('/', authMiddleware, exigirAdmin, criar);
 
 module.exports = router;

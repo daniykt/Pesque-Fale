@@ -15,6 +15,7 @@ const assistenteRoutes = require('./modules/assistente/assistente.routes');
 const curtidasRoutes = require('./modules/curtidas/curtidas.routes');
 const comentariosRoutes = require('./modules/comentarios/comentarios.routes');
 const comentariosStandaloneRoutes = require('./modules/comentarios/comentarios-standalone.routes');
+const sugestoesPontoRoutes = require('./modules/sugestoes-ponto/sugestoes-ponto.routes');
 const rejeitarBase64 = require('./middlewares/rejeitar-base64.middleware');
 require('dotenv').config({ quiet: true });
 
@@ -59,5 +60,6 @@ app.use('/v1/eventos', eventosRoutes);
 app.use('/v1/chats', chatRoutes);
 app.use('/v1/notificacoes', notificacoesRoutes);
 app.use('/v1/assistente', assistenteRoutes);
+app.use('/v1/sugestoes-ponto', sugestoesPontoRoutes);
 
 module.exports = app;

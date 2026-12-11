@@ -116,6 +116,16 @@ import 'features/notificacoes/providers/notificacoes_provider.dart';
 import 'features/ponto_detalhe/presentation/ponto_detalhe_page.dart';
 import 'features/ponto_detalhe/providers/ponto_detalhe_provider.dart';
 import 'features/sobre/presentation/sobre_page.dart';
+import 'features/sugerir_ponto/data/sugestoes_ponto_api_client.dart';
+import 'features/sugerir_ponto/data/sugestoes_ponto_repository.dart';
+import 'features/sugerir_ponto/data/sugestoes_ponto_repository_http.dart';
+import 'features/sugerir_ponto/data/sugestoes_ponto_repository_mock.dart';
+import 'features/sugerir_ponto/presentation/minhas_sugestoes_page.dart';
+import 'features/sugerir_ponto/presentation/moderacao_sugestoes_page.dart';
+import 'features/sugerir_ponto/presentation/sugerir_ponto_page.dart';
+import 'features/sugerir_ponto/providers/minhas_sugestoes_provider.dart';
+import 'features/sugerir_ponto/providers/moderacao_sugestoes_provider.dart';
+import 'features/sugerir_ponto/providers/sugerir_ponto_provider.dart';
 import 'features/tour/domain/tour_status_storage.dart';
 import 'features/tour/providers/tour_provider.dart';
 
@@ -169,6 +179,16 @@ void main() {
       ? AvaliacoesRepositoryMock()
       : AvaliacoesRepositoryHttp(
           apiClient: AvaliacoesApiClient(
+            baseUrl: AppConfig.apiBaseUrl,
+            tokenStorage: tokenStorage,
+            clienteAutenticado: clienteAutenticado,
+          ),
+        );
+
+  final SugestoesPontoRepository sugestoesPontoRepository = AppConfig.useMock
+      ? SugestoesPontoRepositoryMock()
+      : SugestoesPontoRepositoryHttp(
+          apiClient: SugestoesPontoApiClient(
             baseUrl: AppConfig.apiBaseUrl,
             tokenStorage: tokenStorage,
             clienteAutenticado: clienteAutenticado,
@@ -364,6 +384,10 @@ void main() {
           ),
         ),
         Provider<AvaliacoesRepository>.value(value: avaliacoesRepository),
+        Provider<SugestoesPontoRepository>.value(
+          value: sugestoesPontoRepository,
+        ),
+        Provider<LocalizacaoService>.value(value: localizacaoService),
         ChangeNotifierProvider(
           create: (_) =>
               PesquisaLocaisProvider(repository: pontosRepository)
@@ -577,6 +601,43 @@ class PesqueFaleApp extends StatelessWidget {
                 evento: evento,
               ),
               child: const NovoEventoPage(),
+            ),
+          );
+        }
+        if (settings.name == MinhasSugestoesPage.rota) {
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (context) =>
+                ChangeNotifierProvider<MinhasSugestoesProvider>(
+                  create: (ctx) => MinhasSugestoesProvider(
+                    repository: ctx.read<SugestoesPontoRepository>(),
+                  )..carregarInicial(),
+                  child: const MinhasSugestoesPage(),
+                ),
+          );
+        }
+        if (settings.name == ModeracaoSugestoesPage.rota) {
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (context) =>
+                ChangeNotifierProvider<ModeracaoSugestoesProvider>(
+                  create: (ctx) => ModeracaoSugestoesProvider(
+                    repository: ctx.read<SugestoesPontoRepository>(),
+                  )..carregarInicial(),
+                  child: const ModeracaoSugestoesPage(),
+                ),
+          );
+        }
+        if (settings.name == '/pontos/sugerir') {
+          return MaterialPageRoute<Object>(
+            settings: settings,
+            builder: (context) => ChangeNotifierProvider<SugerirPontoProvider>(
+              create: (ctx) => SugerirPontoProvider(
+                repository: ctx.read<SugestoesPontoRepository>(),
+                uploadRepository: ctx.read<UploadPublicacaoImagemRepository>(),
+                localizacao: ctx.read<LocalizacaoService>(),
+              ),
+              child: const SugerirPontoPage(),
             ),
           );
         }

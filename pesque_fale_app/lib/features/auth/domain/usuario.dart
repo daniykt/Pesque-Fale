@@ -12,6 +12,7 @@ class Usuario {
     this.seguidores = 0,
     this.seguindo = 0,
     this.criadoEm,
+    this.role = 'usuario',
   });
 
   final String id;
@@ -26,6 +27,7 @@ class Usuario {
   final int seguidores;
   final int seguindo;
   final String? criadoEm;
+  final String role;
 
   factory Usuario.fromJson(Map<String, dynamic> json) {
     return Usuario(
@@ -41,12 +43,15 @@ class Usuario {
       seguidores: json['seguidores'] as int? ?? 0,
       seguindo: json['seguindo'] as int? ?? 0,
       criadoEm: json['criadoEm']?.toString(),
+      role: json['role']?.toString() ?? 'usuario',
     );
   }
 
   bool get temFoto => fotoPerfil != null && fotoPerfil!.isNotEmpty;
 
   bool get temBanner => banner != null && banner!.isNotEmpty;
+
+  bool get isAdmin => role == 'admin';
 
   Usuario copyWith({
     String? id,
@@ -61,6 +66,7 @@ class Usuario {
     int? seguidores,
     int? seguindo,
     String? criadoEm,
+    String? role,
   }) {
     return Usuario(
       id: id ?? this.id,
@@ -75,6 +81,7 @@ class Usuario {
       seguidores: seguidores ?? this.seguidores,
       seguindo: seguindo ?? this.seguindo,
       criadoEm: criadoEm ?? this.criadoEm,
+      role: role ?? this.role,
     );
   }
 }
