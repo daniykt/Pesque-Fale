@@ -117,6 +117,19 @@ class ConfiguracoesPage extends StatelessWidget {
             ],
           ),
           ConfiguracoesSecao(
+            titulo: 'Pontos de pesca',
+            itens: [
+              ListTile(
+                leading: const Icon(Icons.add_location_alt_outlined),
+                title: const Text('Minhas sugestões de ponto'),
+                subtitle: const Text('Acompanhe os locais que você sugeriu.'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () =>
+                    Navigator.pushNamed(context, '/pontos/minhas-sugestoes'),
+              ),
+            ],
+          ),
+          ConfiguracoesSecao(
             titulo: 'Sobre',
             itens: [
               ListTile(

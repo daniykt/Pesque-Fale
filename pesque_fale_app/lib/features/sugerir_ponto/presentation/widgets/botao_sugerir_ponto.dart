@@ -1,18 +1,22 @@
 import 'package:flutter/material.dart';
 
 class BotaoSugerirPonto extends StatelessWidget {
-  const BotaoSugerirPonto({super.key, this.contornado = false});
+  const BotaoSugerirPonto({super.key, this.contornado = false, this.aoVoltar});
 
   static const rota = '/pontos/sugerir';
 
   final bool contornado;
+  final VoidCallback? aoVoltar;
 
   @override
   Widget build(BuildContext context) {
     const icone = Icon(Icons.add_location_alt_outlined);
     const texto = Text('Sugerir um ponto');
     const tamanho = Size(48, 48);
-    void abrir() => Navigator.of(context).pushNamed(rota);
+    Future<void> abrir() async {
+      final enviada = await Navigator.of(context).pushNamed<Object>(rota);
+      if (enviada != null) aoVoltar?.call();
+    }
 
     if (contornado) {
       return OutlinedButton.icon(

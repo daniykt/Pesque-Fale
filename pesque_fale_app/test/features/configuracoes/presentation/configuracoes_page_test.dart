@@ -102,6 +102,15 @@ void main() {
     _FakeFlutterSecureStorageChannel();
   });
 
+  Future<void> rolarAte(WidgetTester tester, Finder alvo) async {
+    await tester.scrollUntilVisible(
+      alvo,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+  }
+
   Future<void> montarComProviders(WidgetTester tester) async {
     await tester.pumpWidget(
       MultiProvider(
@@ -167,6 +176,7 @@ void main() {
     expect(find.text('APARÊNCIA'), findsOneWidget);
     expect(find.text('NOTIFICAÇÕES'), findsOneWidget);
     expect(find.text('CONTA'), findsOneWidget);
+    await rolarAte(tester, find.text('SOBRE'));
     expect(find.text('SOBRE'), findsOneWidget);
   });
 
@@ -360,6 +370,7 @@ void main() {
     tester,
   ) async {
     await montarComProviders(tester);
+    await rolarAte(tester, find.text('Sobre o app'));
 
     expect(find.text('Sobre o app'), findsOneWidget);
 
@@ -373,6 +384,7 @@ void main() {
     'renderiza Versao com texto 1.0.0 no trailing e sem onTap',
     (tester) async {
       await montarComProviders(tester);
+      await rolarAte(tester, find.text('Versão'));
 
       expect(find.text('Versão'), findsOneWidget);
       expect(find.text('1.0.0'), findsOneWidget);
