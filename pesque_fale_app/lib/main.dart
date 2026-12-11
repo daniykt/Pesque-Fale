@@ -7,6 +7,7 @@ import 'core/config/app_config.dart';
 import 'core/realtime/realtime_manager.dart';
 import 'core/router/main_shell.dart';
 import 'core/router/rota_detalhe_publicacao.dart';
+import 'core/router/rota_videos.dart';
 import 'core/servidor/health_api_client.dart';
 import 'core/servidor/servidor_status_provider.dart';
 import 'core/theme/app_theme.dart';
@@ -137,6 +138,11 @@ import 'features/sugerir_ponto/providers/moderacao_sugestoes_provider.dart';
 import 'features/sugerir_ponto/providers/sugerir_ponto_provider.dart';
 import 'features/tour/domain/tour_status_storage.dart';
 import 'features/tour/providers/tour_provider.dart';
+import 'features/videos/data/envio_video_cloudinary_client.dart';
+import 'features/videos/data/videos_api_client.dart';
+import 'features/videos/data/videos_repository.dart';
+import 'features/videos/data/videos_repository_http.dart';
+import 'features/videos/data/videos_repository_mock.dart';
 
 void main() {
   final tokenStorage = TokenStorage();
@@ -303,6 +309,17 @@ void main() {
             tokenStorage: tokenStorage,
             clienteAutenticado: clienteAutenticado,
           ),
+        );
+
+  final VideosRepository videosRepository = AppConfig.useMock
+      ? VideosRepositoryMock()
+      : VideosRepositoryHttp(
+          apiClient: VideosApiClient(
+            baseUrl: AppConfig.apiBaseUrl,
+            tokenStorage: tokenStorage,
+            clienteAutenticado: clienteAutenticado,
+          ),
+          envioClient: EnvioVideoCloudinaryClient(),
         );
 
   final AssistenteRepository assistenteRepository = AppConfig.useMock
@@ -478,6 +495,7 @@ void main() {
         Provider<UploadPublicacaoImagemRepository>.value(
           value: uploadPublicacaoImagemRepository,
         ),
+        Provider<VideosRepository>.value(value: videosRepository),
         Provider<AssistenteRepository>.value(value: assistenteRepository),
         ChangeNotifierProxyProvider2<
           AuthProvider,
@@ -567,6 +585,7 @@ class PesqueFaleApp extends StatelessWidget {
                 feedProvider: ctx.read<FeedProvider>(),
                 authProvider: ctx.read<AuthProvider>(),
                 sugestaoPontoService: ctx.read<SugestaoPontoService>(),
+                videosRepository: ctx.read<VideosRepository>(),
               )..carregarSugestao(),
               child: const NovaPublicacaoPage(),
             ),
@@ -690,6 +709,9 @@ class PesqueFaleApp extends StatelessWidget {
         }
         if (settings.name == rotaDetalhePublicacaoNome) {
           return rotaDetalhePublicacao(settings);
+        }
+        if (settings.name == rotaVideosNome) {
+          return rotaVideos(settings);
         }
         return null;
       },

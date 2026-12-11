@@ -27,6 +27,7 @@ npm test
 - Nunca devolva `senha_hash` nem `firebase_uid`. Há teste para isso (`tests/serializer-seguranca.test.js`).
 - Emitir evento realtime pelo REST: `emitToUser(userId, evento, payload)` de `config/socket-emitter.js` (room `user:<id>`). Documente o evento em `docs/realtime-events.md` antes de implementar.
 - Upload só via `multer` + Cloudinary. Base64 em JSON é rejeitado de propósito.
+- Exceção: vídeo de publicação vai direto do app para o Cloudinary, com a assinatura de `POST /v1/publicacoes/videos/assinatura`, porque um arquivo de até 100 MB não deve passar pela memória da API. A assinatura vale para um único `public_id` do usuário, e a API confere o vídeo no Cloudinary (dono, tipo, duração e tamanho) antes de gravar a publicação.
 
 ## Migrations
 

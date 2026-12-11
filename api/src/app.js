@@ -16,6 +16,7 @@ const curtidasRoutes = require('./modules/curtidas/curtidas.routes');
 const comentariosRoutes = require('./modules/comentarios/comentarios.routes');
 const comentariosStandaloneRoutes = require('./modules/comentarios/comentarios-standalone.routes');
 const sugestoesPontoRoutes = require('./modules/sugestoes-ponto/sugestoes-ponto.routes');
+const videosRoutes = require('./modules/videos/videos.routes');
 const rejeitarBase64 = require('./middlewares/rejeitar-base64.middleware');
 require('dotenv').config({ quiet: true });
 
@@ -51,6 +52,7 @@ app.use('/v1/usuarios', uploadRoutes);
 app.use('/v1/usuarios/:id/publicacoes', publicacoesRoutes);
 app.use('/v1/pontos', pontosRoutes);
 app.use('/v1/pontos/:pontoId/avaliacoes', avaliacoesRoutes);
+app.use('/v1/publicacoes/videos', videosRoutes);
 app.use('/v1/publicacoes', publicacoesRoutes);
 app.use('/v1/publicacoes', uploadRoutes);
 app.use('/v1/publicacoes/:publicacaoId/curtir', curtidasRoutes);

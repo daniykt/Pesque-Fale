@@ -1,4 +1,5 @@
 import '../../../core/data/paged_result.dart';
+import '../../videos/data/videos_repository_mock.dart';
 import '../domain/publicacao.dart';
 import 'publicacoes_exceptions.dart';
 import 'publicacoes_repository.dart';
@@ -12,6 +13,7 @@ class PublicacoesRepositoryMock implements PublicacoesRepository {
     final comFoto = i % 3 != 0;
     final comTags = i % 2 == 0;
     final ehMinha = i == 1;
+    final ehVideo = i == 2 || i == 5;
 
     return Publicacao(
       id: 'pub-$i',
@@ -25,6 +27,13 @@ class PublicacoesRepositoryMock implements PublicacoesRepository {
       imagemUrl: comFoto
           ? 'https://picsum.photos/seed/feed-pub-$i/800/1000'
           : null,
+      videoUrl: ehVideo
+          ? VideosRepositoryMock.amostras[i %
+                VideosRepositoryMock.amostras.length]
+          : null,
+      videoDuracao: ehVideo ? 10 : null,
+      videoLargura: ehVideo ? 720 : null,
+      videoAltura: ehVideo ? 1280 : null,
       localTexto: i.isEven ? 'Rio Mogi Guaçu, SP' : null,
       tags: comTags ? const ['tilapia', 'pescaesportiva'] : const [],
       curtidasCount: 5 + i,

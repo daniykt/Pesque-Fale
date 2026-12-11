@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/app_video_cores.dart';
 import '../../../../core/utils/cloudinary_url.dart';
 import '../../../../shared/widgets/imagem_placeholder.dart';
 import '../../../feed/domain/publicacao.dart';
@@ -76,12 +77,13 @@ String rotuloItemGaleria(
   required int total,
 }) {
   const limite = 40;
+  final tipo = publicacao.ehVideo ? 'vídeo' : 'publicação';
   final descricao = _descricaoNormalizada(publicacao.descricao);
-  if (descricao.isEmpty) return 'Abrir publicação $posicao de $total';
+  if (descricao.isEmpty) return 'Abrir $tipo $posicao de $total';
 
   final letras = descricao.characters;
-  if (letras.length <= limite) return 'Abrir publicação: $descricao';
-  return 'Abrir publicação: ${letras.take(limite).toString().trimRight()}…';
+  if (letras.length <= limite) return 'Abrir $tipo: $descricao';
+  return 'Abrir $tipo: ${letras.take(limite).toString().trimRight()}…';
 }
 
 /// Junta espaços e quebras de linha num espaço só, para o rótulo e para o
@@ -157,6 +159,18 @@ class _ItemGaleriaState extends State<_ItemGaleria> {
             },
             errorBuilder: (context, error, stackTrace) =>
                 const ImagemIndisponivel(tamanhoIcone: 32, mostrarTexto: false),
+          ),
+        if (widget.publicacao.ehVideo)
+          const Positioned(
+            top: AppSpacing.xxs,
+            right: AppSpacing.xxs,
+            child: Icon(
+              Icons.play_circle_fill,
+              key: ValueKey('icone-video'),
+              size: 28,
+              color: AppVideoCores.conteudo,
+              shadows: [Shadow(color: AppVideoCores.veu, blurRadius: 6)],
+            ),
           ),
         if (_pressionado)
           Container(

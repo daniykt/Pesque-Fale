@@ -19,6 +19,12 @@ const router = Router();
  *           type: boolean
  *         description: true para ver só publicações de quem você segue
  *       - in: query
+ *         name: tipo
+ *         schema:
+ *           type: string
+ *           enum: [video]
+ *         description: video para listar só publicações de vídeo (página de vídeos). Combina com seguindo.
+ *       - in: query
  *         name: pagina
  *         schema:
  *           type: integer
@@ -30,7 +36,14 @@ const router = Router();
  *           default: 20
  *     responses:
  *       200:
- *         description: Lista paginada de publicações
+ *         description: >-
+ *           Lista paginada de publicações. Publicações de vídeo vêm com
+ *           videoUrl, videoDuracao, videoLargura e videoAltura preenchidos e a
+ *           capa do vídeo em imagemUrl; nas de foto esses campos são null.
+ *       400:
+ *         description: tipo diferente de video (VALIDATION_ERROR)
+ *       503:
+ *         description: tipo=video sem a migration 014 (VIDEOS_INDISPONIVEIS)
  */
 router.get('/', authOpcional, listar);
 
@@ -110,6 +123,22 @@ router.get('/', authOpcional, listar);
  *                       type: boolean
  *                       description: false quando não autenticado.
  *                       example: true
+ *                     videoUrl:
+ *                       type: string
+ *                       nullable: true
+ *                       description: Endereço de entrega do vídeo (mp4). Null em publicação de foto; a capa fica em imagemUrl.
+ *                     videoDuracao:
+ *                       type: number
+ *                       nullable: true
+ *                       example: 12.4
+ *                     videoLargura:
+ *                       type: integer
+ *                       nullable: true
+ *                       example: 720
+ *                     videoAltura:
+ *                       type: integer
+ *                       nullable: true
+ *                       example: 1280
  *                     criadoEm:
  *                       type: string
  *                       format: date-time
@@ -120,6 +149,7 @@ router.get('/', authOpcional, listar);
  *         description: Publicação não encontrada (PUBLICACAO_NAO_ENCONTRADA)
  *   delete:
  *     summary: Deletar publicação (só o autor)
+ *     description: Se a publicação for de vídeo, o vídeo também é apagado no Cloudinary.
  *     tags: [Publicações]
  *     parameters:
  *       - in: path
@@ -141,6 +171,13 @@ router.delete('/:id', authMiddleware, deletar);
  * /publicacoes:
  *   post:
  *     summary: Criar publicação
+ *     description: >-
+ *       Publicação de foto (imagemUrl) ou de vídeo (videoUrl), nunca as duas.
+ *       Para vídeo, envie o secure_url devolvido pelo Cloudinary depois do
+ *       upload assinado por POST /publicacoes/videos/assinatura. A API confere
+ *       no Cloudinary o dono, o tipo, a duração (até 30 s) e o tamanho (até
+ *       100 MB); se passar do limite, apaga o vídeo e responde 422. A capa do
+ *       vídeo (quadro do meio) vai em imagemUrl, para apps que não tocam vídeo.
  *     tags: [Publicações]
  *     requestBody:
  *       required: true
@@ -155,6 +192,10 @@ router.delete('/:id', authMiddleware, deletar);
  *               imagemUrl:
  *                 type: string
  *                 example: https://res.cloudinary.com/...
+ *               videoUrl:
+ *                 type: string
+ *                 description: secure_url do vídeo enviado com a assinatura da API.
+ *                 example: https://res.cloudinary.com/<cloud>/video/upload/v1765000000/videos/<usuarioId>/<uuid>.mp4
  *               localTexto:
  *                 type: string
  *                 example: Lago Azul, Matão-SP
@@ -223,6 +264,22 @@ router.delete('/:id', authMiddleware, deletar);
  *                     jaCurtiu:
  *                       type: boolean
  *                       example: false
+ *                     videoUrl:
+ *                       type: string
+ *                       nullable: true
+ *                       description: Endereço de entrega do vídeo (mp4, lado maior até 1280 px). Null em publicação de foto.
+ *                     videoDuracao:
+ *                       type: number
+ *                       nullable: true
+ *                       example: 12.4
+ *                     videoLargura:
+ *                       type: integer
+ *                       nullable: true
+ *                       example: 720
+ *                     videoAltura:
+ *                       type: integer
+ *                       nullable: true
+ *                       example: 1280
  *                     criadoEm:
  *                       type: string
  *                       format: date-time
@@ -230,9 +287,23 @@ router.delete('/:id', authMiddleware, deletar);
  *                       type: string
  *                       format: date-time
  *       400:
- *         description: Corpo contém imagem em base64 (BASE64_NAO_PERMITIDO). Use POST /publicacoes/imagens (multipart/form-data).
+ *         description: >-
+ *           Corpo contém imagem em base64 (BASE64_NAO_PERMITIDO; use POST /publicacoes/imagens),
+ *           ou VALIDATION_ERROR (videoUrl fora do Cloudinary do projeto, ou foto e vídeo juntos).
+ *       403:
+ *         description: O vídeo pertence a outra pessoa (FORBIDDEN).
+ *       409:
+ *         description: Este vídeo já foi publicado (VIDEO_JA_PUBLICADO).
  *       413:
  *         description: Corpo maior que o limite do parser JSON (PAYLOAD_MUITO_GRANDE).
+ *       422:
+ *         description: >-
+ *           VIDEO_INVALIDO (sem reserva, upload não concluído ou arquivo que não é vídeo),
+ *           VIDEO_MUITO_LONGO (mais de 30 s) ou VIDEO_MUITO_GRANDE (mais de 100 MB).
+ *       503:
+ *         description: >-
+ *           VIDEOS_INDISPONIVEIS (sem a migration 014 ou sem o Cloudinary configurado)
+ *           ou VIDEO_NAO_CONFERIDO (o Cloudinary não respondeu).
  */
 router.post('/', authMiddleware, criar);
 

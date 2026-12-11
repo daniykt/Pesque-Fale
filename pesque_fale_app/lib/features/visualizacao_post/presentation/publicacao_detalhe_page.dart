@@ -15,6 +15,7 @@ import '../../feed/presentation/widgets/comentario_input_bar.dart';
 import '../../feed/presentation/widgets/comentarios_lista.dart';
 import '../../feed/presentation/widgets/publicacao_menu_sheet.dart';
 import '../../feed/providers/comentarios_provider.dart';
+import '../../videos/presentation/widgets/capa_video.dart';
 import '../providers/publicacao_detalhe_provider.dart';
 import 'widgets/foto_publicacao.dart';
 import 'widgets/linha_autor_publicacao.dart';
@@ -251,7 +252,9 @@ class _ConteudoDetalhe extends StatelessWidget {
                       if (temFoto)
                         Padding(
                           padding: const EdgeInsets.only(top: AppSpacing.xs),
-                          child: FotoPublicacao(url: publicacao.imagemUrl!),
+                          child: publicacao.ehVideo
+                              ? CapaVideo(publicacao: publicacao)
+                              : FotoPublicacao(url: publicacao.imagemUrl!),
                         ),
                       const SizedBox(height: AppSpacing.xs),
                       AcoesBar(

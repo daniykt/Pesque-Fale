@@ -8,6 +8,10 @@ class Publicacao {
     this.pontoId,
     this.descricao,
     this.imagemUrl,
+    this.videoUrl,
+    this.videoDuracao,
+    this.videoLargura,
+    this.videoAltura,
     this.localTexto,
     this.avaliacaoNota,
     this.tags = const [],
@@ -26,6 +30,10 @@ class Publicacao {
   final String? pontoId;
   final String? descricao;
   final String? imagemUrl;
+  final String? videoUrl;
+  final double? videoDuracao;
+  final int? videoLargura;
+  final int? videoAltura;
   final String? localTexto;
   final double? avaliacaoNota;
   final List<String> tags;
@@ -34,6 +42,8 @@ class Publicacao {
   final bool jaCurtiu;
   final DateTime criadoEm;
   final DateTime atualizadoEm;
+
+  bool get ehVideo => videoUrl?.isNotEmpty ?? false;
 
   factory Publicacao.fromJson(Map<String, dynamic> json) {
     return Publicacao(
@@ -45,6 +55,10 @@ class Publicacao {
       pontoId: json['pontoId'] as String?,
       descricao: json['descricao'] as String?,
       imagemUrl: json['imagemUrl'] as String?,
+      videoUrl: json['videoUrl'] as String?,
+      videoDuracao: (json['videoDuracao'] as num?)?.toDouble(),
+      videoLargura: (json['videoLargura'] as num?)?.toInt(),
+      videoAltura: (json['videoAltura'] as num?)?.toInt(),
       localTexto: json['localTexto'] as String?,
       avaliacaoNota: (json['avaliacaoNota'] as num?)?.toDouble(),
       tags:
@@ -84,6 +98,10 @@ class Publicacao {
       pontoId: pontoId,
       descricao: descricao ?? this.descricao,
       imagemUrl: imagemUrl ?? this.imagemUrl,
+      videoUrl: videoUrl,
+      videoDuracao: videoDuracao,
+      videoLargura: videoLargura,
+      videoAltura: videoAltura,
       localTexto: localTexto ?? this.localTexto,
       avaliacaoNota: avaliacaoNota ?? this.avaliacaoNota,
       tags: tags ?? this.tags,
