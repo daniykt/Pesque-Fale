@@ -137,7 +137,7 @@ async function prepararVideo(usuarioId, videoUrl) {
       videoUrl: reduzido
         ? `${base}${versao}${publicId}.mp4`
         : `${base}${TRANSFORMACAO_ENTREGA}/${versao}${publicId}.mp4`,
-      capaUrl: `${base}so_0/${versao}${publicId}.jpg`,
+      capaUrl: `${base}${versao}${publicId}.jpg`,
       duracao,
       largura: Math.max(1, Math.round(largura * escala)),
       altura: Math.max(1, Math.round(altura * escala)),

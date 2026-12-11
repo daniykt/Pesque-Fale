@@ -106,7 +106,7 @@ describe('POST /v1/publicacoes com videoUrl', () => {
       id: 'pub-v1',
       autorId: AUTOR,
       descricao: 'Tucunaré no rio',
-      imagemUrl: `${BASE}so_0/v1765000000/${PUBLIC_ID}.jpg`,
+      imagemUrl: `${BASE}v1765000000/${PUBLIC_ID}.jpg`,
       videoUrl: `${BASE}v1765000000/${PUBLIC_ID}.mp4`,
       videoDuracao: 12.4,
       videoLargura: 720,
@@ -129,7 +129,7 @@ describe('POST /v1/publicacoes com videoUrl', () => {
     const [sql, params] = sqlDoInsert();
     expect(sql).toMatch(/video_url, video_public_id, video_duracao, video_largura, video_altura/);
     expect(params).toEqual([
-      AUTOR, 'ponto-1', null, `${BASE}so_0/v1765000000/${PUBLIC_ID}.jpg`, 'Rio Mogi', 4, [],
+      AUTOR, 'ponto-1', null, `${BASE}v1765000000/${PUBLIC_ID}.jpg`, 'Rio Mogi', 4, [],
       `${BASE}v1765000000/${PUBLIC_ID}.mp4`, PUBLIC_ID, 12.4, 720, 1280,
     ]);
   });

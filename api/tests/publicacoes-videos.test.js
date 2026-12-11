@@ -29,7 +29,7 @@ const linhaVideo = {
   autor_id: AUTOR,
   ponto_id: null,
   descricao: 'Tucunaré',
-  imagem_url: `https://res.cloudinary.com/nuvem-teste/video/upload/so_0/v1/${PUBLIC_ID}.jpg`,
+  imagem_url: `https://res.cloudinary.com/nuvem-teste/video/upload/v1/${PUBLIC_ID}.jpg`,
   local_texto: null,
   avaliacao_nota: null,
   tags: [],

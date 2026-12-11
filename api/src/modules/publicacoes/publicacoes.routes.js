@@ -177,7 +177,7 @@ router.delete('/:id', authMiddleware, deletar);
  *       upload assinado por POST /publicacoes/videos/assinatura. A API confere
  *       no Cloudinary o dono, o tipo, a duração (até 30 s) e o tamanho (até
  *       100 MB); se passar do limite, apaga o vídeo e responde 422. A capa do
- *       vídeo (primeiro quadro) vai em imagemUrl, para apps que não tocam vídeo.
+ *       vídeo (quadro do meio) vai em imagemUrl, para apps que não tocam vídeo.
  *     tags: [Publicações]
  *     requestBody:
  *       required: true
