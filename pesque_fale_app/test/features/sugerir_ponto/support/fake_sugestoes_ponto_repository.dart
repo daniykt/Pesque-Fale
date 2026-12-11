@@ -38,10 +38,26 @@ class FakeSugestoesPontoRepository implements SugestoesPontoRepository {
   Completer<void>? pendente;
   SugestoesPontoException? erroLista;
   SugestoesPontoException? erroModeracao;
+  final List<NovaSugestaoPonto> criadas = [];
+  Object? erroCriar;
 
   @override
-  Future<SugestaoPonto> criar(NovaSugestaoPonto nova) {
-    throw UnimplementedError();
+  Future<SugestaoPonto> criar(NovaSugestaoPonto nova) async {
+    criadas.add(nova);
+    final espera = pendente;
+    if (espera != null) await espera.future;
+    final erro = erroCriar;
+    if (erro != null) throw erro;
+    return SugestaoPonto(
+      id: 'nova-${criadas.length}',
+      nome: nova.nome,
+      latitude: nova.latitude,
+      longitude: nova.longitude,
+      cidade: nova.cidade,
+      estado: nova.estado,
+      tipo: nova.tipo,
+      fotoUrl: nova.fotoUrl,
+    );
   }
 
   @override

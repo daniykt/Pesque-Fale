@@ -5,6 +5,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../shared/widgets/estado_centralizado_rolavel.dart';
 import '../../../assistente/presentation/widgets/botao_ajuda_assistente.dart';
+import '../../../sugerir_ponto/presentation/widgets/botao_sugerir_ponto.dart';
 import '../../providers/pesquisa_locais_provider.dart';
 import 'ponto_card.dart';
 import 'skeletons/ponto_card_skeleton.dart';
@@ -58,6 +59,13 @@ class LocaisListaView extends StatelessWidget {
               Icon(Icons.search_off, size: 48, color: colors.textSecondary),
               const SizedBox(height: AppSpacing.sm),
               const Text('Nenhum local encontrado com esses filtros'),
+              const SizedBox(height: AppSpacing.md),
+              const Text(
+                'Conhece um lugar que não está aqui?',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              const BotaoSugerirPonto(contornado: true),
             ],
           ),
         );

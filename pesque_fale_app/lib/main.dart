@@ -120,6 +120,8 @@ import 'features/sugerir_ponto/data/sugestoes_ponto_api_client.dart';
 import 'features/sugerir_ponto/data/sugestoes_ponto_repository.dart';
 import 'features/sugerir_ponto/data/sugestoes_ponto_repository_http.dart';
 import 'features/sugerir_ponto/data/sugestoes_ponto_repository_mock.dart';
+import 'features/sugerir_ponto/presentation/sugerir_ponto_page.dart';
+import 'features/sugerir_ponto/providers/sugerir_ponto_provider.dart';
 import 'features/tour/domain/tour_status_storage.dart';
 import 'features/tour/providers/tour_provider.dart';
 
@@ -381,6 +383,7 @@ void main() {
         Provider<SugestoesPontoRepository>.value(
           value: sugestoesPontoRepository,
         ),
+        Provider<LocalizacaoService>.value(value: localizacaoService),
         ChangeNotifierProvider(
           create: (_) =>
               PesquisaLocaisProvider(repository: pontosRepository)
@@ -594,6 +597,19 @@ class PesqueFaleApp extends StatelessWidget {
                 evento: evento,
               ),
               child: const NovoEventoPage(),
+            ),
+          );
+        }
+        if (settings.name == '/pontos/sugerir') {
+          return MaterialPageRoute<Object>(
+            settings: settings,
+            builder: (context) => ChangeNotifierProvider<SugerirPontoProvider>(
+              create: (ctx) => SugerirPontoProvider(
+                repository: ctx.read<SugestoesPontoRepository>(),
+                uploadRepository: ctx.read<UploadPublicacaoImagemRepository>(),
+                localizacao: ctx.read<LocalizacaoService>(),
+              ),
+              child: const SugerirPontoPage(),
             ),
           );
         }

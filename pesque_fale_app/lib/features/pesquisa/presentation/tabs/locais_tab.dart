@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../shared/widgets/app_snackbar.dart';
+import '../../../sugerir_ponto/presentation/widgets/botao_sugerir_ponto.dart';
 import '../../domain/avaliacao_min_filtro.dart';
 import '../../domain/tipo_ponto.dart';
 import '../../providers/pesquisa_locais_provider.dart';
@@ -88,17 +89,25 @@ class _CabecalhoFiltros extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
           Align(
             alignment: Alignment.centerLeft,
-            child: ModoToggle(
-              modo: provider.modo,
-              onChanged: (novo) async {
-                await provider.alterarModo(novo);
-                if (provider.localizacaoNegada && context.mounted) {
-                  AppSnackbar.showWarning(
-                    context,
-                    'Ative a localização para usar o mapa',
-                  );
-                }
-              },
+            child: Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                ModoToggle(
+                  modo: provider.modo,
+                  onChanged: (novo) async {
+                    await provider.alterarModo(novo);
+                    if (provider.localizacaoNegada && context.mounted) {
+                      AppSnackbar.showWarning(
+                        context,
+                        'Ative a localização para usar o mapa',
+                      );
+                    }
+                  },
+                ),
+                const BotaoSugerirPonto(),
+              ],
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
