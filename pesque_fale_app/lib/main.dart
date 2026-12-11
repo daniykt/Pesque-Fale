@@ -7,6 +7,7 @@ import 'core/config/app_config.dart';
 import 'core/realtime/realtime_manager.dart';
 import 'core/router/main_shell.dart';
 import 'core/router/rota_detalhe_publicacao.dart';
+import 'core/router/rota_videos.dart';
 import 'core/servidor/health_api_client.dart';
 import 'core/servidor/servidor_status_provider.dart';
 import 'core/theme/app_theme.dart';
@@ -707,6 +708,9 @@ class PesqueFaleApp extends StatelessWidget {
         }
         if (settings.name == rotaDetalhePublicacaoNome) {
           return rotaDetalhePublicacao(settings);
+        }
+        if (settings.name == rotaVideosNome) {
+          return rotaVideos(settings);
         }
         return null;
       },

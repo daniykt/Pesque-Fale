@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import '../../auth/domain/usuario.dart';
 import '../domain/perfil_completo.dart';
 import '../../feed/domain/publicacao.dart';
+import '../../videos/data/videos_repository_mock.dart';
 import 'perfil_api_client.dart';
 import 'perfil_exceptions.dart';
 import 'perfil_repository.dart';
@@ -56,6 +57,10 @@ class PerfilRepositoryMock implements PerfilRepository {
         autorNome: 'Ana Pescadora',
         autorUsername: 'ana_pesca',
         imagemUrl: 'https://picsum.photos/seed/ana-post-$i/400/400',
+        videoUrl: i == 1 ? VideosRepositoryMock.amostras.first : null,
+        videoDuracao: i == 1 ? 10 : null,
+        videoLargura: i == 1 ? 720 : null,
+        videoAltura: i == 1 ? 1280 : null,
         descricao: 'Pescaria do dia ${i + 1}',
         tags: const ['tilapia', 'rio'],
         curtidasCount: 10 + i,

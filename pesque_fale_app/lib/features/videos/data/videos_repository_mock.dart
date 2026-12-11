@@ -19,7 +19,7 @@ class VideosRepositoryMock implements VideosRepository {
   static const limiteDiario = 3;
   static const tamanhoMaximo = 100 * 1024 * 1024;
 
-  static const _amostras = [
+  static const amostras = [
     'https://flutter.github.io/assets-for-api-docs/assets/videos/butterfly.mp4',
     'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
   ];
@@ -36,7 +36,7 @@ class VideosRepositoryMock implements VideosRepository {
       autorFoto: 'https://picsum.photos/seed/autor-$i/100/100',
       descricao: 'Vídeo de pescaria número ${i + 1}.',
       imagemUrl: 'https://picsum.photos/seed/video-$i/720/1280',
-      videoUrl: _amostras[i % _amostras.length],
+      videoUrl: amostras[i % amostras.length],
       videoDuracao: i.isEven ? 7.5 : 12.0,
       videoLargura: 720,
       videoAltura: 1280,
@@ -88,7 +88,7 @@ class VideosRepositoryMock implements VideosRepository {
       if (cancelado) throw const EnvioVideoCanceladoException();
       aoProgredir?.call(passo / 10);
     }
-    return _amostras[_proximoId % _amostras.length];
+    return amostras[_proximoId % amostras.length];
   }
 
   @override

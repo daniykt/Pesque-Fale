@@ -6,6 +6,7 @@ import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../visualizacao_post/presentation/widgets/foto_publicacao.dart';
 import '../../../visualizacao_post/presentation/widgets/linha_autor_publicacao.dart';
+import '../../../videos/presentation/widgets/capa_video.dart';
 import '../../../visualizacao_post/presentation/widgets/tags_publicacao.dart';
 import '../../domain/publicacao.dart';
 import 'acoes_bar.dart';
@@ -86,7 +87,9 @@ class PublicacaoCard extends StatelessWidget {
                   if (temFoto)
                     Padding(
                       padding: const EdgeInsets.only(top: AppSpacing.xxs),
-                      child: FotoPublicacao(url: p.imagemUrl!),
+                      child: p.ehVideo
+                          ? CapaVideo(publicacao: p)
+                          : FotoPublicacao(url: p.imagemUrl!),
                     ),
                 ],
               ),

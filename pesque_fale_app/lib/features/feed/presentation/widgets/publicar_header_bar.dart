@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/router/rota_videos.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/cloudinary_url.dart';
 import '../../../auth/providers/auth_provider.dart';
@@ -16,7 +17,7 @@ class PublicarHeaderBar extends StatelessWidget {
 
     return Container(
       height: 64,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
       child: Row(
         children: [
           CircleAvatar(
@@ -58,6 +59,15 @@ class PublicarHeaderBar extends StatelessWidget {
                 ),
               ),
             ),
+          ),
+          const SizedBox(width: 4),
+          IconButton(
+            key: const ValueKey('abrir-videos'),
+            onPressed: () => Navigator.of(context).pushNamed(rotaVideosNome),
+            tooltip: 'Vídeos',
+            color: colors.primaryAccent,
+            style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+            icon: const Icon(Icons.smart_display_outlined, size: 28),
           ),
         ],
       ),
