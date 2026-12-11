@@ -85,7 +85,9 @@ router.get('/me', authMiddleware, getMe);
  *                 example: true
  *     responses:
  *       200:
- *         description: Perfil atualizado
+ *         description: >-
+ *           Perfil atualizado. Devolve os dados do próprio usuário, com o
+ *           role (usuario ou admin; usuario quando a coluna ainda não existe).
  *       400:
  *         description: >-
  *           VALIDATION_ERROR: nome curto, username fora do formato (3-20

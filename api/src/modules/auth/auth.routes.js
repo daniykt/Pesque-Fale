@@ -94,6 +94,7 @@ router.post('/login', login);
  *               description: Válido por 30 dias e de uso único; cada renovação devolve um novo. Ausente quando não pôde ser emitido; a sessão vale só pelas 24 h do access_token.
  *             usuario:
  *               type: object
+ *               description: Dados do próprio usuário, com o role (usuario ou admin; usuario quando a coluna ainda não existe).
  */
 
 /**

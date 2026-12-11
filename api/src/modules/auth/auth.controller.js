@@ -65,7 +65,8 @@ async function cadastro(req, res) {
     const result = await pool.query(
       `INSERT INTO usuarios (nome, email, senha_hash, onboarding_concluido)
        VALUES ($1, $2, $3, false)
-       RETURNING id, nome, email, username, foto_perfil, banner, bio, localizacao, onboarding_concluido, criado_em`,
+       RETURNING id, nome, email, username, foto_perfil, banner, bio, localizacao, onboarding_concluido, criado_em,
+         to_jsonb(usuarios) ->> 'role' AS role`,
       [nome, email, senha_hash]
     );
 
@@ -91,6 +92,7 @@ async function cadastro(req, res) {
           seguidores: 0,
           seguindo: 0,
           criadoEm: usuario.criado_em,
+          role: usuario.role ?? 'usuario',
         },
       },
     });
@@ -113,7 +115,8 @@ async function login(req, res) {
 
   try {
     const result = await pool.query(
-      `SELECT id, nome, email, username, senha_hash, foto_perfil, banner, bio, localizacao, onboarding_concluido, criado_em
+      `SELECT id, nome, email, username, senha_hash, foto_perfil, banner, bio, localizacao, onboarding_concluido, criado_em,
+         to_jsonb(usuarios) ->> 'role' AS role
        FROM usuarios WHERE email = $1`,
       [email]
     );
@@ -155,6 +158,7 @@ async function login(req, res) {
           seguidores: 0,
           seguindo: 0,
           criadoEm: usuario.criado_em,
+          role: usuario.role ?? 'usuario',
         },
       },
     });

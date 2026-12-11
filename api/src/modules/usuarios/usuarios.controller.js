@@ -123,6 +123,7 @@ async function updateMe(req, res) {
     const result = await pool.query(
       `UPDATE usuarios SET ${fields.join(', ')} WHERE id = $${i}
        RETURNING id, nome, email, username, foto_perfil, banner, bio, localizacao, onboarding_concluido, criado_em,
+         to_jsonb(usuarios) ->> 'role' AS role,
          (SELECT COUNT(*) FROM usuario_seguidores WHERE seguido_id = usuarios.id) AS seguidores,
          (SELECT COUNT(*) FROM usuario_seguidores WHERE seguidor_id = usuarios.id) AS seguindo`,
       values
@@ -144,6 +145,7 @@ async function updateMe(req, res) {
         seguidores: parseInt(u.seguidores),
         seguindo: parseInt(u.seguindo),
         criadoEm: u.criado_em,
+        role: u.role ?? 'usuario',
       },
     });
   } catch (err) {
