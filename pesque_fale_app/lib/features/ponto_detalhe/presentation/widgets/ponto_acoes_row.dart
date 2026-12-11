@@ -10,6 +10,7 @@ import '../../../pesquisa/domain/ponto.dart';
 import '../../../pesquisa/providers/pesquisa_locais_provider.dart';
 import '../../providers/ponto_detalhe_provider.dart';
 import 'avaliar_bottom_sheet.dart';
+import 'botao_como_chegar.dart';
 
 class PontoAcoesRow extends StatelessWidget {
   const PontoAcoesRow({super.key, required this.ponto});
@@ -25,27 +26,36 @@ class PontoAcoesRow extends StatelessWidget {
         horizontal: AppSpacing.md,
         vertical: AppSpacing.sm,
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: colors.primary,
-                foregroundColor: Colors.white,
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: colors.primary,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: () => _avaliar(context),
+                  icon: const Icon(Icons.star_border),
+                  label: const Text('Avaliar'),
+                ),
               ),
-              onPressed: () => _avaliar(context),
-              icon: const Icon(Icons.star_border),
-              label: const Text('Avaliar'),
-            ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => _verNoMapa(context),
+                  icon: const Icon(Icons.map_outlined),
+                  label: const Text('Ver no mapa'),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: OutlinedButton.icon(
-              onPressed: () => _verNoMapa(context),
-              icon: const Icon(Icons.map_outlined),
-              label: const Text('Ver no mapa'),
-            ),
-          ),
+          if (ponto.latitude != 0 || ponto.longitude != 0) ...[
+            const SizedBox(height: AppSpacing.xs),
+            BotaoComoChegar(ponto: ponto),
+          ],
         ],
       ),
     );
