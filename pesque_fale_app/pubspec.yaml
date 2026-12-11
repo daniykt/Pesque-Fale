@@ -53,6 +53,8 @@ dependencies:
   crop_your_image: ^2.0.1
   image: ^4.3.0
   permission_handler: ^12.0.1
+  firebase_core: ^5.2.0
+  firebase_messaging: ^17.1.0
 
 dev_dependencies:
   flutter_test:

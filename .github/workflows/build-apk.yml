@@ -74,6 +74,16 @@ jobs:
             "$KEYSTORE_PASSWORD" "$KEY_PASSWORD" "$KEY_ALIAS" "$RUNNER_TEMP/release.jks" \
             > android/key.properties
 
+      - name: Configurar o Firebase
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            echo "::error::Secret GOOGLE_SERVICES_JSON_BASE64 não configurado no repositório"
+            exit 1
+          fi
+          echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > android/app/google-services.json
+
       - name: Build do APK (release)
         run: >
           flutter build apk --release
@@ -91,6 +101,13 @@ jobs:
           echo "$CERTS"
           if ! echo "$CERTS" | grep -qi "SHA-256 digest: $SHA256_ESPERADO"; then
             echo "::error::APK não foi assinado com a keystore oficial de release"
+            exit 1
+          fi
+
+      - name: Conferir o Firebase no APK
+        run: |
+          if [ ! -d build/app/generated/res/processReleaseGoogleServices ]; then
+            echo "::error::O APK foi gerado sem a configuração do Firebase (push não funcionaria)"
             exit 1
           fi
 

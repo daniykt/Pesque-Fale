@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="canal_avisos_id" translatable="false">avisos</string>
+    <string name="canal_avisos_nome">Avisos</string>
+    <string name="canal_avisos_descricao">Mensagens, comentários e novos seguidores.</string>
+</resources>
