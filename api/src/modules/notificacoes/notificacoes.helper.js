@@ -1,5 +1,6 @@
 const pool = require('../../config/database');
 const { emitToUser } = require('../../config/socket-emitter');
+const { dispararPush, pushDeNotificacao } = require('../push/push.service');
 
 // Uma ida ao banco: o INSERT pega nome e username do remetente na própria
 // tabela de usuários, e o SELECT de fora devolve a linha com as mesmas colunas
@@ -47,6 +48,9 @@ async function criarNotificacao({ para, deId, tipo, texto, postId, chatId, deVol
       lida: n.lida,
       criadoEm: n.criado_em,
     });
+
+    const push = pushDeNotificacao(n);
+    if (push) dispararPush(para, push);
   } catch (err) {
     // Nunca lança: o caller é um controller que já vai responder 2xx.
     console.error('Erro ao criar notificação:', err);
